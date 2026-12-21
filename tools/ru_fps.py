@@ -49,9 +49,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("seconds", type=int)
     parser.add_argument("--trace", help="Save per-poll timestamps as JSON lines")
+    parser.add_argument("--launcher", action="store_true", help="monitor external-module launcher")
     args = parser.parse_args()
+    package = "dev.ash.prostreet.launcher" if args.launcher else "dev.ash.prostreet.personal"
     layer, = [line for line in shell("dumpsys SurfaceFlinger --list").splitlines()
-              if line.startswith("SurfaceView") and "dev.ash.ruboot" in line and "BLAST" in line]
+              if line.startswith("SurfaceView") and package in line and "BLAST" in line]
     last = max(sample(layer), default=0)
     rows = []
     trace = open(args.trace, "x") if args.trace else None

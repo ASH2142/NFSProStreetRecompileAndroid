@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
+export LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH=1704067200
 u=${UNITY_ANDROID:-/Applications/Unity/Hub/Editor/6000.5.1f1/PlaybackEngines/AndroidPlayer}
 ndk=${ANDROID_NDK_HOME:-$u/NDK}
 bin=$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin
@@ -13,7 +14,7 @@ mkdir -p "$out"/include/rex/{string,chrono}
 sed 's/^#if REX_PLATFORM_MAC$/#if REX_PLATFORM_MAC || defined(__ANDROID__)/' "$sdk/rex/string/numeric.h" >"$out/include/rex/string/numeric.h"
 sed 's/^#ifdef __APPLE__$/#if defined(__APPLE__) || defined(__ANDROID__)/' "$sdk/rex/chrono/chrono.h" >"$out/include/rex/chrono/chrono.h"
 python3 tools/check_registration.py
-flags=(-std=c++23 -DSPDLOG_FMT_EXTERNAL -I"$out/include" -I"$sdk" -I"$g" "${RU_OPT:--O2}" -fPIC -ffunction-sections -fdata-sections)
+flags=(-ffile-prefix-map="$PWD"=. -std=c++23 -DSPDLOG_FMT_EXTERNAL -I"$out/include" -I"$sdk" -I"$g" "${RU_OPT:--O2}" -fPIC -ffunction-sections -fdata-sections)
 "$cxx" "${flags[@]}" -x c++-header "$g/nfspsru_pch.h" -o "$out/ru.pch"
 if [ "${1:-}" = all ]; then
   shift

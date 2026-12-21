@@ -12,7 +12,14 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     private native void axes(int lx, int ly, int rx, int ry, int lt, int rt);
 
     // Digital key events (gamepad buttons and debug keyboard controls).
-    private int keyMask;
+    private int keyMask, touchMask;
+    private TouchPad touchPad;
+
+    void touch(int mask) {
+        touchMask = mask;
+        pushButtons();
+        pushAxes();
+    }
     // D-pad delivered as HAT_X/HAT_Y through a generic motion event.
     private int hatMask;
     // Analog values read from the physical gamepad.
@@ -24,13 +31,18 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     private int debugLt, debugRt, debugSteer;
 
     private void pushButtons() {
-        buttons(keyMask | hatMask);
+        if (!started) return;
+        buttons(keyMask | hatMask | (touchMask & 0xffff));
     }
 
     private void pushAxes() {
+        if (!started) return;
         int lt = Math.max(analogLt, debugLt);
         int rt = Math.max(analogRt, debugRt);
         int lx = debugSteer != 0 ? debugSteer : stickLx;
+        if ((touchMask & TouchKeys.LT) != 0) lt = 255;
+        if ((touchMask & TouchKeys.RT) != 0) rt = 255;
+        lx = TouchKeys.steer(touchMask, lx);
         axes(lx, stickLy, stickRx, stickRy, lt, rt);
     }
 
@@ -84,6 +96,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (!started) return super.dispatchGenericMotionEvent(event);
         int source = event.getSource();
         if ((source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 && event.getAction() == MotionEvent.ACTION_MOVE) {
@@ -167,6 +180,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         if (started) background(true);
         analogLt = analogRt = stickLx = stickLy = stickRx = stickRy = 0;
         keyMask = hatMask = 0;
+        if (touchPad != null) touchPad.reset();
         debugLt = debugRt = debugSteer = 0;
         pushButtons();
         pushAxes();
@@ -175,23 +189,71 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        System.loadLibrary("ru_boot");
-        if (!started) {
-            org.libsdl.app.SDL.setupJNI();
-            org.libsdl.app.SDL.initialize();
-        }
-        org.libsdl.app.SDL.setContext(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(5894);
         checkData();
+    }
+
+    private boolean personal() {
+        return "dev.ash.prostreet.personal".equals(getPackageName());
     }
 
     private java.io.File dataRoot;
     private void checkData() {
         java.io.File external = getExternalFilesDir(null);
         dataRoot = GameData.select(getFilesDir(), external);
+        if (personal()) dataRoot = new java.io.File(getFilesDir(), "disc-v3");
+        if (started) { showResult(null, external); return; }
+        android.widget.TextView status = new android.widget.TextView(this);
+        status.setGravity(Gravity.CENTER);
+        status.setText("Проверка файлов…");
+        setContentView(status);
+        new Thread(() -> {
+            String result = prepare(external, status);
+            runOnUiThread(() -> {
+                if (!isDestroyed() && !isFinishing()) showResult(result, external);
+            });
+        }, "ModuleCheck").start();
+    }
+
+    private synchronized static void loadModule(java.io.File root, java.io.File cache) throws Exception {
+        java.io.File module = GameModule.stage(root, cache);
+        System.loadLibrary("SDL3");
+        System.loadLibrary("rexruntime");
+        System.load(module.getAbsolutePath());
+    }
+
+    private String prepare(java.io.File external, android.widget.TextView status) {
+        if (personal()) {
+            if (external == null) return "Подключи накопитель.";
+            java.io.File disc = new java.io.File(external, "ProStreet/game");
+            try (java.io.InputStream shaders = getAssets().open("mobile.nfsp")) {
+                java.nio.file.Files.createDirectories(disc.toPath());
+                DiscData.prepare(disc, dataRoot, shaders,
+                    message -> runOnUiThread(() -> status.setText(message)));
+                System.loadLibrary("ru_boot");
+                runOnUiThread(() -> status.setText("Проверка старых копий файлов…"));
+                long freed = DiscData.reclaim(getFilesDir(), dataRoot);
+                android.util.Log.i("PS-DLC", "reclaimed=" + freed);
+                return null;
+            } catch (Exception | UnsatisfiedLinkError e) {
+                android.util.Log.e("ProStreet", "Disc import failed", e);
+                return "Ошибка подготовки. " + e.getMessage();
+            }
+        }
         String error = external == null && !new java.io.File(dataRoot, "game/default.xex").isFile()
                 ? "Подключи накопитель и повтори проверку." : GameData.check(dataRoot);
+        if (error != null) return error;
+        try {
+            loadModule(dataRoot, getCodeCacheDir());
+            return null;
+        } catch (Exception | UnsatisfiedLinkError e) {
+            android.util.Log.e("ProStreet", "Module load failed", e);
+            return "Не удалось загрузить модуль. " + e.getMessage();
+        }
+    }
+
+    private void showResult(String error, java.io.File external) {
         if (error != null) {
             android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
             panel.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -202,8 +264,11 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
             info.setTextColor(0xfff0f3f5);
             info.setTextSize(17);
             info.setGravity(Gravity.CENTER);
-            info.setText("PROSTREET   /   RU TU2\n\n" + error + "\n\nСкопируй папки game, update и shaders в\n"
+            info.setText("PROSTREET   /   RU TU2\n\n" + error + "\n\nСкопируй папки game, update, shaders и modules в\n"
                     + (external == null ? "папку ProStreet" : dataRoot.getAbsolutePath()) + "\n");
+            if (personal()) info.setText("PROSTREET   /   RU TU2\n\n" + error
+                    + "\n\nСкопируй папку game с NFSPS и NFSProStreetRussianTU2 в\n"
+                    + (external == null ? "ProStreet" : new java.io.File(external, "ProStreet").getAbsolutePath()));
             panel.addView(info);
             android.widget.Button retry = new android.widget.Button(this);
             retry.setText("Проверить файлы");
@@ -215,9 +280,18 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
             retry.requestFocus();
             return;
         }
+        if (!started) {
+            org.libsdl.app.SDL.setupJNI();
+            org.libsdl.app.SDL.initialize();
+        }
+        org.libsdl.app.SDL.setContext(this);
         SurfaceView view = new SurfaceView(this);
         view.getHolder().addCallback(this);
-        setContentView(view);
+        android.widget.FrameLayout layout = new android.widget.FrameLayout(this);
+        layout.addView(view);
+        touchPad = new TouchPad(this);
+        layout.addView(touchPad);
+        setContentView(layout);
     }
 
     public void surfaceCreated(SurfaceHolder holder) {}

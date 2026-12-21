@@ -24,3 +24,4 @@
 *.VER
 *.log
 __pycache__/
+*.so

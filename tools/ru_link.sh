@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
+export LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH=1704067200
 u=${UNITY_ANDROID:-/Applications/Unity/Hub/Editor/6000.5.1f1/PlaybackEngines/AndroidPlayer}
 bin=${ANDROID_NDK_HOME:-$u/NDK}/toolchains/llvm/prebuilt/darwin-x86_64/bin
 out=build/ru-android

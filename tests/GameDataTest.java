@@ -21,6 +21,23 @@ public class GameDataTest {
         assert GameData.check(data).contains("размер");
         Files.write(exe.toPath(), new byte[(int) GameFiles.sizes[0]]);
         assert GameData.check(data).contains("Несовместимая");
-        assert GameData.check(new File(args[1])) == null;
+        File valid = new File(args[1]);
+        assert GameData.check(valid) == null;
+        File cache = new File(base, "cache");
+        assert cache.mkdir();
+        File staged = GameModule.stage(valid, cache);
+        assert GameData.digest(staged).equals(GameFiles.moduleHash);
+        File bad = new File(data, "modules/libprostreet_ru.so");
+        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(bad, "rw")) {
+            file.setLength(GameFiles.moduleSize);
+        }
+        try {
+            GameModule.stage(data, cache);
+            throw new AssertionError("Accepted invalid module");
+        } catch (java.io.IOException expected) {
+            assert expected.getMessage().contains("SHA-256");
+        }
+        assert GameData.digest(staged).equals(GameFiles.moduleHash);
+        assert cache.list().length == 1;
     }
 }

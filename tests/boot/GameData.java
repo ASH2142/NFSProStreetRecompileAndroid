@@ -12,7 +12,7 @@ final class GameData {
     }
 
     static String check(File root) {
-        for (String folder : new String[]{"game/NFS", "game/Movies", "update", "shaders"}) {
+        for (String folder : new String[]{"game/NFS", "game/Movies", "update", "shaders", "modules"}) {
             File dir = new File(root, folder);
             if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory())
                 return "Не удалось создать " + folder;
@@ -32,7 +32,7 @@ final class GameData {
         return null;
     }
 
-    private static String digest(File file) throws IOException, NoSuchAlgorithmException {
+    static String digest(File file) throws IOException, NoSuchAlgorithmException {
         MessageDigest sha = MessageDigest.getInstance("SHA-256");
         try (InputStream input = new FileInputStream(file)) {
             byte[] buf = new byte[65536];

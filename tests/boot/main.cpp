@@ -22,6 +22,29 @@
 
 #ifdef RU_APK
 #include "tiling.h"
+#include <android/log.h>
+#include <rex/system/xam/content_manager.h>
+
+static void installDlc(rex::Runtime& runtime, const std::filesystem::path& data) {
+  namespace fs = std::filesystem;
+  auto* state = runtime.kernel_state();
+  if (state->title_id() != 0x45410822) return;
+  auto* manager = state->content_manager();
+  std::error_code ec;
+  const auto pending = data / "pending";
+  if (!fs::is_directory(pending, ec)) return;
+  for (const auto& file : fs::directory_iterator(pending, ec)) {
+    const auto name = file.path().filename().string();
+    if (name.size() != 42 || name.find_first_not_of("0123456789ABCDEF") != std::string::npos ||
+        !file.is_regular_file(ec)) continue;
+    auto status = manager->InstallContent(file.path());
+    __android_log_print(ANDROID_LOG_INFO, "PS-DLC", "install %.6s status=%08x",
+                        name.c_str(), unsigned(status));
+    if (!status) fs::remove(file.path(), ec);
+  }
+  auto entries = manager->ListContent(0, 0, rex::system::XContentType::kMarketplaceContent, 0x45410822);
+  __android_log_print(ANDROID_LOG_INFO, "PS-DLC", "available=%zu", entries.size());
+}
 #endif
 static PPCFunc *entry;
 static PPCFunc *dac;
@@ -138,6 +161,9 @@ static int boot(bool a2dp = false) {
   fprintf(stderr, "RU load %08x\n", unsigned(status));
   if (status)
     _exit(3);
+#ifdef RU_APK
+  installDlc(runtime, data);
+#endif
   auto thread = runtime.PrepareModuleLaunch();
   if (!thread)
     _exit(4);
