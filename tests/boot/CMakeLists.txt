@@ -63,3 +63,8 @@ set_source_files_properties("${decoder}" PROPERTIES INCLUDE_DIRECTORIES "${nx}/.
 target_link_libraries(ru_boot PRIVATE "${vp6}/libavcodec/libavcodec.a" "${vp6}/libavutil/libavutil.a" z)
 target_link_options(ru_boot PRIVATE "LINKER:--exclude-libs,libavcodec.a:libavutil.a")
 target_compile_options(ru_boot PRIVATE "-ffile-prefix-map=${root}=.")
+foreach(part rexruntime rexcore rexfilesystem rexinput rexui rexaudio libavcodec libavutil)
+  if(TARGET ${part})
+    target_compile_options(${part} PRIVATE "-ffile-prefix-map=${root}=.")
+  endif()
+endforeach()

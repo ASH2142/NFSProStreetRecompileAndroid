@@ -23,7 +23,7 @@ python3 -m pip install xxhash cmake==3.31.10
 |---|---|
 | `game_root/default.xex` | Исполняемый файл после TU2, версия 0.0.2.16 |
 | `game_root/NFS/` и `game_root/Movies/` | Полное содержимое двух папок с диска |
-| `update/` | Три файла TU2 из [схемы установки](../README.md#вручную) |
+| `update/` | Три файла TU2 из [схемы установки](LAUNCHER.md#вручную) |
 | `shaders/nfsps_shaders.nfsp` | Исходная совместимая библиотека [ProStreet NX Release1](https://github.com/Wivi2013/prostreet-nx/releases/tag/Release1) |
 
 Сверьте SHA-256 через `shasum -a 256`. Скрипты также проверяют их до генерации.

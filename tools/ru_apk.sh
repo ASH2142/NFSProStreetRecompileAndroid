@@ -25,7 +25,7 @@ d8 --min-api 29 --lib "$jar" --output . classes/dev/ash/ruboot/*.class classes/o
 aapt2 compile --dir "$src/res" -o icons.zip
 manifest="$src/AndroidManifest.xml"
 if [ "${1:-}" = --personal ]; then
-  test -z "${RU_KEYSTORE:-}" || exit 1
+  for so in "$lib"/*hook*.so; do llvm-strip "$so"; done
   sed 's/package="dev.ash.prostreet.launcher"/package="dev.ash.prostreet.personal"/;s/android:label="ProStreet Launcher"/android:label="ProStreet RU TU2"/' "$manifest" >AndroidManifest.xml
   manifest=AndroidManifest.xml
   cp ../../private/711A72AA/modules/libprostreet_ru.so "$lib/libru_boot.so"
@@ -59,7 +59,12 @@ else
 fi
 apksigner verify signed.apk
 if [ "${1:-}" = --personal ]; then
-  mv signed.apk ../../private/ProStreetPersonal.apk
+  python3 ../../tools/ru_verify_apk.py signed.apk --integrated
+  if [ -n "${RU_KEYSTORE:-}" ]; then
+    mv signed.apk ../ProStreet-RU-TU2-0.3.0-arm64.apk
+  else
+    mv signed.apk ../../private/ProStreetPersonal.apk
+  fi
   exit 0
 fi
 python3 ../../tools/ru_verify_apk.py signed.apk
