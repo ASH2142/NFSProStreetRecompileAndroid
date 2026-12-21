@@ -1,0 +1,848 @@
+# Branch destinations reported by ReXGlue 0.10.0 for RU 0.0.2.16.
+# Let the analyzer infer sizes. These aren't US function addresses.
+[functions."0x82459748"]
+name = "sub_82459748"
+
+[functions."0x82A454F0"]
+name = "sub_82A454F0"
+
+[functions."0x82ABCAD0"]
+name = "sub_82ABCAD0"
+
+[functions."0x82ABFF08"]
+name = "sub_82ABFF08"
+
+# Explicit starts for RU blocks split by automatic discovery.
+[functions."0x82465BB0"]
+name = "sub_82465BB0"
+[functions."0x826C8938"]
+name = "sub_826C8938"
+[functions."0x826E4218"]
+name = "sub_826E4218"
+[functions."0x826E9940"]
+name = "sub_826E9940"
+[functions."0x8283D560"]
+name = "sub_8283D560"
+
+# RWAudioCore Dac indirect call observed on RP5, between C28 and C48.
+[functions."0x82191C40"]
+name = "sub_82191C40"
+size = 8
+
+# Main XThread after the RU loading screen. Existing tail stores r4 and returns.
+[functions."0x82333218"]
+name = "sub_82333218"
+
+[functions."0x82333244"]
+end = 0x82333250
+share_registers = true
+parent = 0x82333218
+
+# Second dispatch on Main XThread, matching RU shared tail and next entry.
+[functions."0x823353D8"]
+end = 0x82335410
+share_registers = true
+
+[functions."0x82335404"]
+end = 0x82335410
+share_registers = true
+parent = 0x823353D8
+
+# Indirect call from Main XThread on RP5 after loading screen, RU only.
+[functions."0x82459988"]
+name = "sub_82459988"
+
+# Same 15-instruction dispatch pattern in RU basefile as 82459988.
+# Only the two vtable offsets differ. Both have a padding word after bctr.
+[functions."0x8245A080"]
+size = 60
+[functions."0x8245A390"]
+size = 60
+
+# Main thread after VP6 playback, ten instructions ending in bctr.
+[functions."0x827F7FA8"]
+size = 40
+
+# Title Start: two independent dispatches observed in RWAudioCore and Main.
+[functions."0x827FE250"]
+end = 0x827FE43C
+share_registers = true
+[functions."0x8244A3E0"]
+size = 12
+
+# Local +0x2e0 group, three-instruction leaf bounded by bctr and padding.
+[functions."0x8281A278"]
+size = 12
+
+# RU profile/device callbacks: verified references, boundaries and return or tail branch.
+[functions."0x824866C0"]
+size = 12
+[functions."0x8248C168"]
+size = 16
+[functions."0x8248DDA8"]
+size = 32
+[functions."0x8248DDC8"]
+size = 4
+[functions."0x8248DFA0"]
+size = 36
+[functions."0x8248EBF8"]
+size = 48
+[functions."0x8248EC28"]
+size = 48
+[functions."0x8248F460"]
+size = 56
+[functions."0x8248FDF8"]
+size = 56
+[functions."0x8248FE50"]
+size = 92
+[functions."0x8248FE88"]
+end = 0x8248FEAC
+parent = 0x8248FE50
+share_registers = true
+[functions."0x82490C20"]
+size = 56
+[functions."0x824957D0"]
+size = 36
+
+# RU virtual callback invoked after XamShowDeviceSelectorUI, seen on RP5.
+# Seven instructions: zero-extends byte from [r4] into r5, clears r4 and tail-calls vtable+0x50.
+[functions."0x824002B8"]
+size = 28
+
+# Remaining RU virtual methods referenced by the same storage/profile UI vtables
+# (0x8209dba8, 0x8209ddf8, 0x8209de90, 0x820bc4a0 and neighbours in basefile).
+# Each lies in a gap between already registered RU functions and ends in blr/bctr
+# before zero padding; 0x824002A8 is the next indirect target observed on RP5.
+[functions."0x824002A8"]
+size = 16
+[functions."0x82400308"]
+size = 48
+[functions."0x82400338"]
+size = 52
+[functions."0x824003A8"]
+size = 16
+[functions."0x824003B8"]
+size = 8
+[functions."0x82400458"]
+size = 16
+[functions."0x82400468"]
+size = 60
+[functions."0x82400510"]
+size = 56
+[functions."0x82400548"]
+size = 16
+[functions."0x82400740"]
+size = 4
+[functions."0x824007D0"]
+size = 20
+[functions."0x824007F8"]
+size = 20
+
+# RU virtual-call thunks and adjustors in the 0x828FAF90..0x828FB080 cluster.
+# Some were discovered automatically, the rest are gaps between registered
+# neighbours. 0x828FB038 is passed as a cleanup callback to sub_828F8210 and was
+# the next unregistered target seen on RP5 after loading the saved profile.
+[functions."0x828FAFA0"]
+size = 16
+[functions."0x828FAFB0"]
+size = 16
+[functions."0x828FAFC0"]
+size = 16
+[functions."0x828FAFD0"]
+size = 8
+[functions."0x828FAFE8"]
+size = 16
+[functions."0x828FAFF8"]
+size = 16
+[functions."0x828FB008"]
+size = 16
+[functions."0x828FB038"]
+size = 16
+[functions."0x828FB048"]
+size = 16
+[functions."0x828FB058"]
+size = 8
+[functions."0x828FB070"]
+size = 16
+
+# Missing adjustor thunks verified in basefile: each is a separate 8-byte RU entry
+# (addi r3,r3,-N; b target) preceded by a terminator, not registered by codegen,
+# and referenced by address in the basefile image. 0x822C55A0 was reached on RP5
+# when skipping the career intro; the others are the same verified class.
+[functions."0x8217A1A0"]
+size = 8
+[functions."0x8217A238"]
+size = 8
+[functions."0x8217A2C0"]
+size = 8
+[functions."0x8217A2F0"]
+size = 8
+[functions."0x8224C540"]
+size = 8
+[functions."0x8224C5A0"]
+size = 8
+[functions."0x8224C5B0"]
+size = 8
+[functions."0x8224C5D0"]
+size = 8
+[functions."0x8224C608"]
+size = 8
+[functions."0x8224C690"]
+size = 8
+[functions."0x8224C698"]
+size = 8
+[functions."0x8224C6D0"]
+size = 8
+[functions."0x8224C720"]
+size = 8
+[functions."0x8224C758"]
+size = 8
+[functions."0x8224C7E0"]
+size = 8
+[functions."0x8224C7F8"]
+size = 8
+[functions."0x8224C828"]
+size = 8
+[functions."0x8224C830"]
+size = 8
+[functions."0x822B3BA0"]
+size = 8
+[functions."0x822C5570"]
+size = 8
+[functions."0x822C5590"]
+size = 8
+[functions."0x822C55A0"]
+size = 8
+[functions."0x822C55A8"]
+size = 8
+[functions."0x822C55C0"]
+size = 8
+[functions."0x822C55C8"]
+size = 8
+[functions."0x822C5690"]
+size = 8
+[functions."0x822C56A8"]
+size = 8
+[functions."0x824A2440"]
+size = 8
+[functions."0x824A2468"]
+size = 8
+[functions."0x824A24A0"]
+size = 8
+[functions."0x824A24A8"]
+size = 8
+[functions."0x824A24C8"]
+size = 8
+[functions."0x824A2508"]
+size = 8
+[functions."0x824A2520"]
+size = 8
+[functions."0x824A2540"]
+size = 8
+[functions."0x824A2588"]
+size = 8
+[functions."0x824A25A0"]
+size = 8
+[functions."0x8258FFD8"]
+size = 8
+[functions."0x82590050"]
+size = 8
+[functions."0x82590088"]
+size = 8
+[functions."0x825900B0"]
+size = 8
+[functions."0x825900D8"]
+size = 8
+[functions."0x82590100"]
+size = 8
+[functions."0x82590128"]
+size = 8
+[functions."0x82590170"]
+size = 8
+[functions."0x82660590"]
+size = 8
+[functions."0x826605B0"]
+size = 8
+[functions."0x826605E8"]
+size = 8
+[functions."0x82660628"]
+size = 8
+[functions."0x82660630"]
+size = 8
+[functions."0x82660638"]
+size = 8
+[functions."0x82660640"]
+size = 8
+[functions."0x82660678"]
+size = 8
+[functions."0x8272F248"]
+size = 8
+[functions."0x8272F2A0"]
+size = 8
+[functions."0x8272F2E8"]
+size = 8
+[functions."0x8272F350"]
+size = 8
+[functions."0x8275E010"]
+size = 8
+[functions."0x828EF228"]
+size = 8
+[functions."0x828EF298"]
+size = 8
+[functions."0x828EF330"]
+size = 8
+[functions."0x829186E8"]
+size = 8
+[functions."0x82918710"]
+size = 8
+[functions."0x82918718"]
+size = 8
+[functions."0x82918750"]
+size = 8
+[functions."0x82918768"]
+size = 8
+[functions."0x829187B8"]
+size = 8
+[functions."0x829187C0"]
+size = 8
+[functions."0x829187C8"]
+size = 8
+[functions."0x8291E890"]
+size = 8
+[functions."0x8292BD68"]
+size = 8
+[functions."0x8293BA98"]
+size = 8
+[functions."0x8293BAC0"]
+size = 8
+[functions."0x8293BAD8"]
+size = 8
+[functions."0x8293BB20"]
+size = 8
+[functions."0x8293BB88"]
+size = 8
+[functions."0x8293BBD0"]
+size = 8
+[functions."0x82975DB8"]
+size = 8
+[functions."0x82975DF0"]
+size = 8
+[functions."0x82975E08"]
+size = 8
+[functions."0x82975E30"]
+size = 8
+[functions."0x82975E68"]
+size = 8
+[functions."0x82975E80"]
+size = 8
+[functions."0x82975EA8"]
+size = 8
+[functions."0x82975EC0"]
+size = 8
+[functions."0x82975ED8"]
+size = 8
+[functions."0x82975EF8"]
+size = 8
+[functions."0x82975F48"]
+size = 8
+[functions."0x82975F70"]
+size = 8
+[functions."0x82975F88"]
+size = 8
+[functions."0x82975F98"]
+size = 8
+[functions."0x82975FD0"]
+size = 8
+[functions."0x8297D858"]
+size = 8
+[functions."0x8297D880"]
+size = 8
+[functions."0x8297D938"]
+size = 8
+[functions."0x8297D968"]
+size = 8
+[functions."0x829899C0"]
+size = 8
+[functions."0x82989E10"]
+size = 8
+[functions."0x8298A488"]
+size = 8
+[functions."0x829922F8"]
+size = 8
+[functions."0x82992310"]
+size = 8
+[functions."0x82992338"]
+size = 8
+[functions."0x82992350"]
+size = 8
+[functions."0x829923A8"]
+size = 8
+[functions."0x82AB1AA0"]
+size = 8
+[functions."0x82AB1AA8"]
+size = 8
+[functions."0x82AB21D0"]
+size = 8
+[functions."0x82AB30E8"]
+size = 8
+[functions."0x82AB30F0"]
+size = 8
+[functions."0x82ABD8F8"]
+size = 8
+[functions."0x82ABD900"]
+size = 8
+[functions."0x82ABD908"]
+size = 8
+[functions."0x82ABD948"]
+size = 8
+[functions."0x82ABD950"]
+size = 8
+[functions."0x82ABD968"]
+size = 8
+[functions."0x82AC02D8"]
+size = 8
+[functions."0x82AC02F0"]
+size = 8
+[functions."0x82AC0318"]
+size = 8
+[functions."0x82AC0320"]
+size = 8
+[functions."0x82AC0328"]
+size = 8
+[functions."0x82AC0348"]
+size = 8
+[functions."0x82AC0358"]
+size = 8
+[functions."0x82AC0360"]
+size = 8
+[functions."0x82AC0370"]
+size = 8
+[functions."0x82AC0378"]
+size = 8
+
+# RU code targets stored as aligned pointers in basefile data sections, but not
+# registered automatically. Each target is preceded by a terminator and starts
+# with a valid instruction (some are short virtual methods over member data).
+# 0x82220950 was reached on RP5 when skipping the career intro. Sizes are inferred
+# by the analyzer unless the function is a simple known thunk.
+[functions."0x822022F0"]
+name = "sub_822022F0"
+[functions."0x8220D618"]
+name = "sub_8220D618"
+[functions."0x8221A7E8"]
+name = "sub_8221A7E8"
+[functions."0x8221D748"]
+name = "sub_8221D748"
+[functions."0x82220950"]
+size = 32
+[functions."0x82220970"]
+size = 8
+[functions."0x82228494"]
+name = "sub_82228494"
+[functions."0x82236938"]
+name = "sub_82236938"
+[functions."0x822A7B38"]
+name = "sub_822A7B38"
+[functions."0x822B7DE0"]
+name = "sub_822B7DE0"
+[functions."0x822E2910"]
+name = "sub_822E2910"
+[functions."0x82301818"]
+name = "sub_82301818"
+[functions."0x82306E68"]
+name = "sub_82306E68"
+[functions."0x82310960"]
+name = "sub_82310960"
+[functions."0x8231EF38"]
+name = "sub_8231EF38"
+[functions."0x82320DC0"]
+name = "sub_82320DC0"
+[functions."0x823D7628"]
+name = "sub_823D7628"
+[functions."0x82413CB8"]
+name = "sub_82413CB8"
+[functions."0x8242A2B8"]
+name = "sub_8242A2B8"
+[functions."0x824924D0"]
+name = "sub_824924D0"
+[functions."0x824C3268"]
+name = "sub_824C3268"
+[functions."0x824FBCE8"]
+name = "sub_824FBCE8"
+[functions."0x824FDD18"]
+name = "sub_824FDD18"
+[functions."0x824FE7C8"]
+name = "sub_824FE7C8"
+[functions."0x824FFB50"]
+name = "sub_824FFB50"
+[functions."0x8251E5B8"]
+name = "sub_8251E5B8"
+[functions."0x82593318"]
+name = "sub_82593318"
+[functions."0x825C5820"]
+name = "sub_825C5820"
+[functions."0x8262F7D8"]
+name = "sub_8262F7D8"
+[functions."0x8267A0B0"]
+name = "sub_8267A0B0"
+[functions."0x826A3A88"]
+name = "sub_826A3A88"
+[functions."0x826F7934"]
+name = "sub_826F7934"
+[functions."0x8273FDD0"]
+name = "sub_8273FDD0"
+[functions."0x82742EF8"]
+name = "sub_82742EF8"
+[functions."0x82743618"]
+name = "sub_82743618"
+[functions."0x82750090"]
+name = "sub_82750090"
+[functions."0x82753A60"]
+name = "sub_82753A60"
+[functions."0x82753A78"]
+name = "sub_82753A78"
+[functions."0x82753A90"]
+name = "sub_82753A90"
+[functions."0x82760CE0"]
+name = "sub_82760CE0"
+[functions."0x82778150"]
+name = "sub_82778150"
+[functions."0x827A7998"]
+name = "sub_827A7998"
+[functions."0x8284C784"]
+name = "sub_8284C784"
+[functions."0x828E08B0"]
+name = "sub_828E08B0"
+[functions."0x828E2E80"]
+name = "sub_828E2E80"
+[functions."0x828E2E98"]
+name = "sub_828E2E98"
+[functions."0x829010A8"]
+name = "sub_829010A8"
+[functions."0x82903980"]
+name = "sub_82903980"
+[functions."0x829039E0"]
+name = "sub_829039E0"
+[functions."0x82903A98"]
+name = "sub_82903A98"
+[functions."0x8292CB88"]
+name = "sub_8292CB88"
+[functions."0x8292CB98"]
+name = "sub_8292CB98"
+[functions."0x8293E650"]
+name = "sub_8293E650"
+[functions."0x8293E668"]
+name = "sub_8293E668"
+[functions."0x8293EA88"]
+name = "sub_8293EA88"
+[functions."0x8293EAA0"]
+name = "sub_8293EAA0"
+[functions."0x8293EAB8"]
+name = "sub_8293EAB8"
+[functions."0x8293EAD0"]
+name = "sub_8293EAD0"
+[functions."0x8293EE68"]
+name = "sub_8293EE68"
+[functions."0x8293EED8"]
+name = "sub_8293EED8"
+[functions."0x82950EE0"]
+name = "sub_82950EE0"
+[functions."0x82955228"]
+name = "sub_82955228"
+[functions."0x82955240"]
+name = "sub_82955240"
+[functions."0x829628B8"]
+name = "sub_829628B8"
+[functions."0x82976398"]
+name = "sub_82976398"
+[functions."0x829763B0"]
+name = "sub_829763B0"
+[functions."0x829763D8"]
+name = "sub_829763D8"
+[functions."0x829763F8"]
+name = "sub_829763F8"
+[functions."0x82976410"]
+name = "sub_82976410"
+[functions."0x82976428"]
+name = "sub_82976428"
+[functions."0x8297A6E8"]
+name = "sub_8297A6E8"
+[functions."0x8298E260"]
+name = "sub_8298E260"
+[functions."0x829E0398"]
+name = "sub_829E0398"
+[functions."0x82A47E80"]
+name = "sub_82A47E80"
+[functions."0x82A49528"]
+name = "sub_82A49528"
+[functions."0x82A4A320"]
+name = "sub_82A4A320"
+[functions."0x82A4C878"]
+name = "sub_82A4C878"
+[functions."0x82A55588"]
+name = "sub_82A55588"
+[functions."0x82A55C18"]
+name = "sub_82A55C18"
+[functions."0x82A55E70"]
+name = "sub_82A55E70"
+[functions."0x82A56264"]
+name = "sub_82A56264"
+[functions."0x82A5728C"]
+name = "sub_82A5728C"
+[functions."0x82A57A88"]
+name = "sub_82A57A88"
+[functions."0x82A5A7A0"]
+name = "sub_82A5A7A0"
+[functions."0x82A61C1C"]
+name = "sub_82A61C1C"
+[functions."0x82A88240"]
+name = "sub_82A88240"
+[functions."0x82A8A620"]
+name = "sub_82A8A620"
+[functions."0x82A8AF34"]
+name = "sub_82A8AF34"
+[functions."0x82A8AF44"]
+name = "sub_82A8AF44"
+[functions."0x82A8CA80"]
+name = "sub_82A8CA80"
+[functions."0x82A8E170"]
+name = "sub_82A8E170"
+[functions."0x82A8E180"]
+name = "sub_82A8E180"
+[functions."0x82A8E1A0"]
+name = "sub_82A8E1A0"
+[functions."0x82A8E758"]
+name = "sub_82A8E758"
+[functions."0x82A8EE78"]
+name = "sub_82A8EE78"
+[functions."0x82A8EFE0"]
+name = "sub_82A8EFE0"
+[functions."0x82A8EFF0"]
+name = "sub_82A8EFF0"
+[functions."0x82A9FE40"]
+name = "sub_82A9FE40"
+[functions."0x82AB6C30"]
+name = "sub_82AB6C30"
+[functions."0x82AB6C78"]
+name = "sub_82AB6C78"
+[functions."0x82ADCBB0"]
+name = "sub_82ADCBB0"
+
+# RU std::function-like delegate thunks: load bound receiver and call target,
+# eight instructions ending in bctr. Exact pattern found 24 times in text, ten
+# were registered, the rest are listed here. 0x82246858 was reached on RP5 when
+# skipping the career cinematic. Two adjacent leaf helpers in the same cluster
+# (0x82246828 identity-return and 0x82246878 member getter) are also code gaps.
+[functions."0x82172E98"]
+size = 32
+[functions."0x82246858"]
+size = 32
+[functions."0x822C2178"]
+size = 32
+[functions."0x822C2198"]
+size = 32
+[functions."0x822C21B8"]
+size = 32
+[functions."0x822E09B8"]
+size = 32
+[functions."0x8249E290"]
+size = 32
+[functions."0x8249E2B0"]
+size = 32
+[functions."0x8249E2D0"]
+size = 32
+[functions."0x8249E2F0"]
+size = 32
+[functions."0x8249E350"]
+size = 32
+[functions."0x824C3CB0"]
+size = 32
+[functions."0x82512BB0"]
+size = 32
+[functions."0x8267EBD8"]
+size = 32
+[functions."0x82246828"]
+size = 8
+[functions."0x82246878"]
+size = 8
+
+# Missing r12-based virtual-dispatch thunks in RU text: 16-byte sequences
+# (lwz r12,0(r3); lwz r11,off(r12); mtctr r11; bctr), preceded by a function
+# terminator, that were not registered automatically.
+
+# Missing r12-based virtual-dispatch thunks in RU text: 16-byte sequences
+# (lwz r12,0(r3); lwz r11,off(r12); mtctr r11; bctr), preceded by a function
+# terminator, that were not registered automatically.
+[functions."0x824A2530"]
+size = 16
+[functions."0x82590010"]
+size = 16
+[functions."0x82590020"]
+size = 16
+[functions."0x82590030"]
+size = 16
+[functions."0x82590040"]
+size = 16
+[functions."0x82590078"]
+size = 16
+[functions."0x825900A0"]
+size = 16
+[functions."0x825900C8"]
+size = 16
+[functions."0x825900F0"]
+size = 16
+[functions."0x82590118"]
+size = 16
+[functions."0x82590160"]
+size = 16
+[functions."0x82590188"]
+size = 16
+[functions."0x8275E000"]
+size = 16
+[functions."0x828FAF30"]
+size = 16
+[functions."0x828FAF40"]
+size = 16
+[functions."0x828FAF50"]
+size = 16
+[functions."0x828FAF60"]
+size = 16
+[functions."0x828FAF70"]
+size = 16
+[functions."0x828FAF80"]
+size = 16
+[functions."0x829186D8"]
+size = 16
+[functions."0x82918730"]
+size = 16
+[functions."0x82918788"]
+size = 16
+[functions."0x829187D0"]
+size = 16
+[functions."0x829187E0"]
+size = 16
+[functions."0x829187F0"]
+size = 16
+[functions."0x8292BCE8"]
+size = 16
+[functions."0x8292BCF8"]
+size = 16
+[functions."0x8292BD08"]
+size = 16
+[functions."0x8292BD18"]
+size = 16
+[functions."0x8292BD28"]
+size = 16
+[functions."0x8292BD38"]
+size = 16
+[functions."0x8292BD48"]
+size = 16
+[functions."0x8292BD58"]
+size = 16
+[functions."0x8292BD80"]
+size = 16
+[functions."0x8292BD90"]
+size = 16
+[functions."0x8293BAF0"]
+size = 16
+[functions."0x8293BB10"]
+size = 16
+[functions."0x8293BB38"]
+size = 16
+[functions."0x8293BB48"]
+size = 16
+[functions."0x8293BB58"]
+size = 16
+[functions."0x8293BB68"]
+size = 16
+[functions."0x8293BB78"]
+size = 16
+[functions."0x8293BBA0"]
+size = 16
+[functions."0x8293BBC0"]
+size = 16
+[functions."0x8293BBE8"]
+size = 16
+[functions."0x8293BBF8"]
+size = 16
+[functions."0x8293BC08"]
+size = 16
+[functions."0x82975D88"]
+size = 16
+[functions."0x82975D98"]
+size = 16
+[functions."0x82975DA8"]
+size = 16
+[functions."0x82975DE0"]
+size = 16
+[functions."0x82975DF8"]
+size = 16
+[functions."0x82975E38"]
+size = 16
+[functions."0x82975E48"]
+size = 16
+[functions."0x82975E98"]
+size = 16
+[functions."0x82975EC8"]
+size = 16
+[functions."0x82975F18"]
+size = 16
+[functions."0x82975F28"]
+size = 16
+[functions."0x82975F38"]
+size = 16
+[functions."0x82975FC0"]
+size = 16
+[functions."0x8297D898"]
+size = 16
+[functions."0x8297D8C8"]
+size = 16
+[functions."0x8297D8D8"]
+size = 16
+[functions."0x8297D8F8"]
+size = 16
+[functions."0x8297D928"]
+size = 16
+[functions."0x8297D958"]
+size = 16
+[functions."0x8297D980"]
+size = 16
+[functions."0x82992258"]
+size = 16
+[functions."0x82992268"]
+size = 16
+[functions."0x82992288"]
+size = 16
+[functions."0x829922A8"]
+size = 16
+[functions."0x829922C8"]
+size = 16
+[functions."0x829922D8"]
+size = 16
+[functions."0x829922E8"]
+size = 16
+[functions."0x82992368"]
+size = 16
+[functions."0x82992388"]
+size = 16
+[functions."0x829923D0"]
+size = 16
+[functions."0x829923E0"]
+size = 16
+[functions."0x82998BE0"]
+size = 16
+
+# Three remaining variants of the bound-call delegate thunk (28 bytes:
+# mr r11,r4; ...; lwz r3,4(r11); mtctr r11; bctr), each followed by zero padding.
+# 0x8267EBF8 was reached on RP5 while the career race was loading.
+[functions."0x8249E310"]
+size = 28
+[functions."0x824C3CD0"]
+size = 28
+[functions."0x8267EBF8"]
+size = 28
+
+# Portland free race dispatches directly to the shared tail of 824C3390.
+# Separate entry after blr at 824C33B4, up to the branch at 824C3420.
+[functions."0x824C33B8"]
+size = 108

@@ -1,0 +1,26 @@
+/build/
+/private/
+/local.properties
+*.iso
+*.xex
+*.xexp
+*.nfsp
+*.apk
+*.nro
+*.gcda
+.DS_Store
+
+/game/
+
+# Local runs, signing material and game data
+/memory.md
+/ProStreet/
+*.jks
+*.keystore
+*.p12
+*.vp6
+*.BIN
+*.HOO
+*.VER
+*.log
+__pycache__/
