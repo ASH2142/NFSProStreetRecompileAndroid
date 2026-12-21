@@ -1,8 +1,31 @@
-# Need for Speed: ProStreet · Android
+<p align="center">
+  <img src="docs/media/icon.svg" width="112" alt="Иконка ProStreet RU TU2">
+</p>
+
+<h1 align="center">Need for Speed: ProStreet</h1>
+
+<p align="center">Android ARM64 · Русская версия TU2 · Геймпад и сенсорное управление</p>
+
+<p align="center">
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.0/ProStreet-RU-TU2-0.3.0-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.3.0 для Android ARM64 (87,4 МБ)"></a>
+</p>
+
+<p align="center">
+  <a href="#установка">Установка</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.0/ProStreet-RU-TU2-0.3.0-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.3.0">Страница релиза</a>
+</p>
+
+## Скриншоты с Retroid Pocket 5
+
+<p align="center">
+  <a href="docs/media/menu.png"><img src="docs/media/menu.png" width="49%" alt="Главное меню карьеры"></a>
+  <a href="docs/media/pack.png"><img src="docs/media/pack.png" width="49%" alt="Борьба за позицию в первом повороте"></a><br>
+  <a href="docs/media/hood.png"><img src="docs/media/hood.png" width="49%" alt="Вид с капота на трассе в Чикаго"></a>
+  <a href="docs/media/finish.png"><img src="docs/media/finish.png" width="49%" alt="Финишная прямая третьего круга"></a>
+</p>
 
 ## Установка
-
-**[Скачать ProStreet RU TU2 0.3.0 для Android ARM64](https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.0/ProStreet-RU-TU2-0.3.0-arm64.apk)**
 
 Понадобятся Android 10 или новее, около 8 ГБ свободного места и своя распакованная русская копия игры для Xbox 360 с Media ID `711A72AA` и обновлением TU2. Приложение проверено на Retroid Pocket 5.
 
