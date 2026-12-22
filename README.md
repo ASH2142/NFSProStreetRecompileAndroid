@@ -7,14 +7,16 @@
 <p align="center">Android ARM64 · Русская версия TU2 · Геймпад и сенсорное управление</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.0/ProStreet-RU-TU2-0.3.0-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.3.0 для Android ARM64 (87,4 МБ)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.1/ProStreet-RU-TU2-0.3.1-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.3.1 для Android ARM64 (87,4 МБ)"></a>
 </p>
 
 <p align="center">
   <a href="#установка">Установка</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.0/ProStreet-RU-TU2-0.3.0-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.3.0">Страница релиза</a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.1/ProStreet-RU-TU2-0.3.1-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.3.1">Страница релиза</a>
 </p>
+
+**Новое в 0.3.1** — исправлен сбой при запуске на Snapdragon 8 Elite (SM8750). Системный драйвер Vulkan выбирается автоматически. На Retroid Pocket 5 по-прежнему используется Turnip.
 
 ## Скриншоты с Retroid Pocket 5
 
@@ -27,7 +29,11 @@
 
 ## Установка
 
-Понадобятся Android 10 или новее, около 8 ГБ свободного места и своя распакованная русская копия игры для Xbox 360 с Media ID `711A72AA` и обновлением TU2. Приложение проверено на Retroid Pocket 5.
+**Обновление с релизной версии 0.3.0.** Установите APK поверх текущей версии. Удалять приложение и заново копировать папку `game` не нужно.
+
+**Первая установка**
+
+Понадобятся Android 10 или новее, около 8 ГБ свободного места и своя распакованная русская копия игры для Xbox 360 с Media ID `711A72AA` и обновлением TU2.
 
 1. Установите APK и один раз откройте **ProStreet RU TU2**.
 2. Скопируйте папку `game` целиком в `Android/data/dev.ash.prostreet.personal/files/ProStreet/` во внутренней памяти устройства.

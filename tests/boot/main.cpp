@@ -23,6 +23,8 @@
 #ifdef RU_APK
 #include "tiling.h"
 #include <android/log.h>
+#include <sys/system_properties.h>
+#include <cstring>
 #include <rex/system/xam/content_manager.h>
 
 static void installDlc(rex::Runtime& runtime, const std::filesystem::path& data) {
@@ -136,7 +138,15 @@ static int boot(bool a2dp = false) {
     auto dir = getenv("RU_LIB") ? std::string(getenv("RU_LIB")) : root.string();
     rex::cvar::SetFlagByName("android_gpu_driver_dir", dir);
     rex::cvar::SetFlagByName("android_native_lib_dir", dir);
-    rex::cvar::SetFlagByName("android_gpu_driver_name", "libturnip.so");
+    // Bundled Turnip opens on SM8750 but fails enumeration on UBWC v5.
+    // An empty driver name selects the Android Vulkan loader in ReX.
+    char soc[PROP_VALUE_MAX] = {};
+    __system_property_get("ro.soc.model", soc);
+    const bool system_driver = std::strcmp(soc, "SM8750") == 0;
+    rex::cvar::SetFlagByName("android_gpu_driver_name", system_driver ? "" : "libturnip.so");
+    if (!system_driver) setenv("TU_DEBUG", "gmem,noubwc", 1);
+    __android_log_print(ANDROID_LOG_INFO, "ProStreet", "Vulkan SoC=%s driver=%s", soc,
+                        system_driver ? "system" : "Turnip");
     nfsmw::nativo::ActivarPorProStreet();
     config.graphics = nfsmw::nativo::CrearSistemaGrafico();
     if (!config.graphics || config.graphics->SetupPresentation(nullptr))
@@ -199,9 +209,6 @@ extern "C" JNIEXPORT void JNICALL Java_dev_ash_ruboot_Boot_run(JNIEnv *env,
   if (chdir(dir) || !freopen("device.log", "w", stderr))
     _exit(7);
   setbuf(stderr, nullptr);
-  // RP5, Turnip 5ac41be677: avoid black rectangles in the scene and HUD.
-  // RP5 (Adreno 650): forced sysmem left black tiles in sky and cube resolves.
-  setenv("TU_DEBUG", "gmem,noubwc", 1);
   setenv("RU_RING", "1", 1);
   setenv("RU_LIB", lib, 1);
   const char *path = env->GetStringUTFChars(data, nullptr);
