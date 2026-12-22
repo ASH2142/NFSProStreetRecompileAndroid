@@ -15,8 +15,12 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     private int keyMask, touchMask;
     private TouchPad touchPad;
 
-    void touch(int mask) {
-        touchMask = mask;
+    private int touchX, touchY;
+
+    void touch(TouchKeys keys) {
+        touchMask = keys.mask;
+        touchX = keys.lx;
+        touchY = keys.ly;
         pushButtons();
         pushAxes();
     }
@@ -42,8 +46,8 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         int lx = debugSteer != 0 ? debugSteer : stickLx;
         if ((touchMask & TouchKeys.LT) != 0) lt = 255;
         if ((touchMask & TouchKeys.RT) != 0) rt = 255;
-        lx = TouchKeys.steer(touchMask, lx);
-        axes(lx, stickLy, stickRx, stickRy, lt, rt);
+        boolean steering = (touchMask & TouchKeys.STICK) != 0;
+        axes(steering ? touchX : lx, steering ? touchY : stickLy, stickRx, stickRy, lt, rt);
     }
 
     private static int axisInt(MotionEvent event, int axis) {
@@ -89,6 +93,9 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         analogLt = lt;
         analogRt = rt;
         hatMask = hat;
+        if (touchPad != null && (hat != 0 || Math.abs(lx)>7000 || Math.abs(ly)>7000
+                || Math.abs(rx)>7000 || Math.abs(ry)>7000 || lt>30 || rt>30))
+            touchPad.gamepadUsed();
         if (changed)
             pushAxes();
         if (hatChanged)
@@ -138,6 +145,8 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
                 break;
             default: return super.dispatchKeyEvent(event);
         }
+        if (down && touchPad != null && event.isFromSource(InputDevice.SOURCE_GAMEPAD))
+            touchPad.gamepadUsed();
         if (event.getRepeatCount() != 0)
             return true;
         if (debug) {
