@@ -7,16 +7,16 @@
 <p align="center">Android ARM64 · Русская версия TU2 · Геймпад и сенсорное управление</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.1/ProStreet-RU-TU2-0.3.1-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.3.1 для Android ARM64 (87,4 МБ)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.4.0/ProStreet-RU-TU2-0.4.0-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.4.0 для Android ARM64 (87,4 МБ)"></a>
 </p>
 
 <p align="center">
   <a href="#установка">Установка</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.3.1/ProStreet-RU-TU2-0.3.1-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.3.1">Страница релиза</a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.4.0/ProStreet-RU-TU2-0.4.0-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.4.0">Страница релиза</a>
 </p>
 
-## Сенсорное управление в 0.4.0 (ветка main)
+## Сенсорное управление в 0.4.0
 
 Нажмите **ПАД** в левом верхнем углу. Удерживайте газ правым пальцем и отклоняйте стик левым. Чем дальше стик от центра, тем сильнее поворот. Третьим пальцем можно включить нитро или сменить камеру, продолжая рулить.
 
@@ -32,6 +32,16 @@
 
 Кнопка с процентами переключает видимость панели между 50%, 75% и 100%. Настройка сохраняется. Кнопка **СКРЫТЬ** убирает панель. При использовании физического геймпада панель скрывается автоматически, если вы не удерживаете экранные кнопки.
 
+### Сенсорная панель на RMX6699
+
+<p align="center">
+  <a href="docs/media/rmx-panel.png"><img src="docs/media/rmx-panel.png" width="100%" alt="Панель 0.4.0 на RMX6699 с прозрачными педалями и аналоговым стиком"></a><br>
+  <a href="docs/media/rmx-nitro.png"><img src="docs/media/rmx-nitro.png" width="49%" alt="Поворот с нитро в Чикаго"></a>
+  <a href="docs/media/rmx-camera.png"><img src="docs/media/rmx-camera.png" width="49%" alt="Одновременно нажаты стик, газ и смена камеры"></a>
+</p>
+
+Слева — поворот с нитро, справа — смена камеры с удержанием газа и стика. Кадры гонки сняты во время теста 0.4.0. В релизе заливка педалей и стика стала прозрачнее, чтобы лучше видеть спидометр и карту.
+
 ## Скриншоты с Retroid Pocket 5
 
 <p align="center">
@@ -43,7 +53,7 @@
 
 ## Установка
 
-**Обновление с релизной версии 0.3.0.** Установите APK поверх текущей версии. Удалять приложение и заново копировать папку `game` не нужно.
+**Обновление с релизных версий 0.3.0 и 0.3.1.** Установите APK поверх текущей версии. Удалять приложение и заново копировать папку `game` не нужно.
 
 **Первая установка**
 

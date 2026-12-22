@@ -5,7 +5,7 @@
   <path fill="none" stroke="#c5ff15" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M40 20V43M29 33L40 44L51 33M24 46V54H56V46"/>
   <g fill="#10151b" font-family="Arial, Helvetica, sans-serif">
     <text x="100" y="36" font-size="26" font-weight="bold">Скачать APK</text>
-    <text x="101" y="57" font-size="14" font-weight="bold">v0.3.1  ·  ARM64  ·  87,4 МБ</text>
+    <text x="101" y="57" font-size="14" font-weight="bold">v0.4.0  ·  ARM64  ·  87,4 МБ</text>
   </g>
   <path fill="#10151b" d="M350 24H362L372 38L362 52H350L360 38Z M371 24H383L393 38L383 52H371L381 38Z"/>
 </svg>
