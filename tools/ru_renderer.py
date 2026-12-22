@@ -1,5 +1,6 @@
 """Generate Android variants of the NX translation units in build/."""
 
+import re
 from pathlib import Path
 
 nx = Path("build/prostreet-nx/sc/src/mwport")
@@ -11,6 +12,133 @@ def save(name, text):
     path = out / name
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
+
+
+# Vulkan synchronization adapted from NFSMW-Recompiled-Mobile 248aff9
+# (nfsmw_nativo_sincronizacion.h, GPL-3.0). VK_IMAGE_LAYOUT_GENERAL is only a
+# layout: passes and transfers that share an image still need dependencies.
+save("ru_sync.h", """#pragma once
+// Include after the SDK headers: they configure vulkan.h.
+
+REXCVAR_DECLARE(bool, ru_sync_passes);
+REXCVAR_DECLARE(bool, ru_sync_transfers);
+
+namespace ru_sync {
+inline constexpr VkPipelineStageFlags kPassStages =
+    VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+    VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
+    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+inline constexpr VkAccessFlags kPassAccess =
+    VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+    VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+    VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+inline constexpr VkPipelineStageFlags kStages = kPassStages | VK_PIPELINE_STAGE_TRANSFER_BIT;
+inline constexpr VkAccessFlags kAccess =
+    kPassAccess | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+
+// The create info keeps a pointer to deps until vkCreateRenderPass.
+inline void passDependencies(VkSubpassDependency (&deps)[2], VkRenderPassCreateInfo &info) {
+  if (!REXCVAR_GET(ru_sync_passes)) return;
+  deps[0] = {VK_SUBPASS_EXTERNAL, 0, kStages, kPassStages, kAccess, kPassAccess, 0};
+  deps[1] = {0, VK_SUBPASS_EXTERNAL, kPassStages, kStages, kPassAccess, kAccess, 0};
+  info.dependencyCount = 2;
+  info.pDependencies = deps;
+}
+
+// Copy, clear and blit commands are not ordered with one another by Vulkan.
+template <typename Functions>
+inline void beforeTransfer(const Functions &dfn, VkCommandBuffer commands) {
+  if (!REXCVAR_GET(ru_sync_transfers)) return;
+  VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+  barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+  barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+  dfn.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &barrier, 0, nullptr, 0, nullptr);
+}
+}  // namespace ru_sync
+""")
+
+
+# A resolve clears its render target for the next use. On a tiled GPU a separate
+# clear is written to memory and loaded back by the next pass, and the images
+# (1280 rows) are taller than the area drawn (768). Remember the clear instead:
+# the next pass takes it as loadOp CLEAR, and the rows below its area stay owed
+# until something really reads them.
+save("ru_clear.h", """#pragma once
+#include <algorithm>
+#include <cstdio>
+#include <functional>
+#include <vector>
+#include "nfsmw_nativo_dibujos.h"
+#include "ru_sync.h"
+
+REXCVAR_DECLARE(bool, ru_defer_clears);
+
+namespace ru_clear {
+struct Owed {
+  nfsmw::nativo::ImagenNativa image;
+  VkClearValue value;
+  uint32_t from;  // rows [from, height) still hold the old contents
+};
+// Only the ring thread records work, so no lock.
+inline std::vector<Owed> owed;
+inline std::function<bool(const Owed &)> clearNow;  // set by the draw renderer
+inline uint64_t deferred, in_pass, forced, forced_rows, failed;
+
+inline Owed *find(VkImage image) {
+  for (auto &o : owed)
+    if (o.image.imagen == image) return &o;
+  return nullptr;
+}
+inline void drop(VkImage image) {
+  std::erase_if(owed, [&](const Owed &o) { return o.image.imagen == image; });
+}
+inline bool defer(const nfsmw::nativo::ImagenNativa &image, const VkClearValue &value) {
+  drop(image.imagen);
+  // The ordering of loadOp CLEAR relies on the pass dependencies.
+  if (!clearNow || !image.vista || !REXCVAR_GET(ru_defer_clears) || !REXCVAR_GET(ru_sync_passes))
+    return false;
+  owed.push_back({image, value, 0});
+  if (++deferred % 20000 == 0)
+    fprintf(stderr, "RU clears deferred=%llu in_pass=%llu forced=%llu rows=%llu failed=%llu owed=%zu\\n",
+            (unsigned long long)deferred, (unsigned long long)in_pass, (unsigned long long)forced,
+            (unsigned long long)forced_rows, (unsigned long long)failed, owed.size());
+  return true;
+}
+// Make rows [0, rows) of the image valid before a use other than a pass.
+inline void need(VkImage image, uint32_t rows = UINT32_MAX) {
+  if (owed.empty()) return;
+  const Owed *o = find(image);
+  if (!o || (o->from && rows <= o->from)) return;
+  const Owed now = *o;
+  drop(image);
+  ++forced;
+  forced_rows += now.image.alto - now.from;
+  if (!clearNow(now) && ++failed <= 8)
+    fprintf(stderr, "RU clear failed %ux%u from %u\\n", now.image.ancho, now.image.alto, now.from);
+}
+inline void beforeCopy(VkImage from, VkImage to, const VkImageCopy &c) {
+  need(from, uint32_t(c.srcOffset.y) + c.extent.height);
+  need(to, uint32_t(c.dstOffset.y) + c.extent.height);
+}
+}  // namespace ru_clear
+""")
+
+
+def include_sync(text):
+    first = re.search(r"^REXCVAR_D", text, re.M).start()
+    return text[:first] + '#include "ru_sync.h"\n#include "ru_clear.h"\n' + text[first:]
+
+
+def sync_transfers(text, commands, expected):
+    """Order every recorded transfer after the previous one."""
+    call = re.compile(
+        r"^( *)(?=(?:copiar_imagen_|blit_|borrar_profundidad_"
+        r"|dfn_\.vkCmd(?:ClearColorImage|CopyImageToBuffer|CopyBufferToImage))"
+        r"\(" + commands + r",)", re.M)
+    text, count = call.subn(rf"\1ru_sync::beforeTransfer(dfn_, {commands});\n\1", text)
+    assert count == expected, (commands, count)
+    return text
 
 
 name = "nfsmw_nativo_dibujos.cpp"
@@ -71,6 +199,95 @@ s = "#include <fstream>\n" + s.replace(marker, marker + """
       }
       diag_omitir_ps_texto_ = skip;
     }
+""")
+marker = "    VkRenderPass pase;\n    if (dfn_.vkCreateRenderPass("
+assert s.count(marker) == 1
+s = s.replace(marker, "    VkSubpassDependency deps[2];\n    ru_sync::passDependencies(deps, info);\n" + marker)
+s = include_sync(sync_transfers(s, "subida", 3))
+
+
+def once(text, old, new):
+    assert text.count(old) == 1, (text.count(old), old)
+    return text.replace(old, new)
+
+
+s = once(s, "  VkRenderPass CrearPase(const uint32_t formatos[5], uint32_t modo_carga) const {\n",
+         """  VkRenderPass CrearPase(const uint32_t formatos[5], uint32_t modo_carga) const {
+    // Bits 4..8: attachments whose owed clear becomes this pass's loadOp.
+    const uint32_t ru_mask = modo_carga >> 4;
+    modo_carga &= 15;
+""")
+s = once(s, "const bool borrar = modo_carga == kCargaBorrar ||",
+         "const bool borrar = (ru_mask >> i & 1) || modo_carga == kCargaBorrar ||")
+s = once(s, "a.loadOp = modo_carga == kCargaIgnorar ? VK_ATTACHMENT_LOAD_OP_DONT_CARE",
+         "a.loadOp = modo_carga == kCargaIgnorar && !borrar ? VK_ATTACHMENT_LOAD_OP_DONT_CARE")
+s = once(s, """    const uint32_t carga =
+        borrar_z_humo ? kCargaBorrarProfundidad : sombras_sin_load ? kCargaIgnorar : kCargaLeer;
+""", """    uint32_t ru_rows = alto;
+    if (area_util_)
+      if (const auto it = alto_util_.find(pitch); it != alto_util_.end()) ru_rows = std::min(ru_rows, it->second);
+    uint32_t ru_mask = 0;
+    for (uint32_t i = 0; i < 5 && !ru_clear::owed.empty(); ++i) {
+      if (!imagenes[i]) continue;
+      const auto* o = ru_clear::find(imagenes[i]->imagen);
+      if (!o) continue;
+      if (ancho != imagenes[i]->ancho || (i == 4 && borrar_z_humo))
+        ru_clear::need(imagenes[i]->imagen);
+      else if (o->from == 0)
+        ru_mask |= 1u << i;
+      else
+        ru_clear::need(imagenes[i]->imagen, ru_rows);
+    }
+    const uint32_t carga =
+        (borrar_z_humo ? kCargaBorrarProfundidad : sombras_sin_load ? kCargaIgnorar : kCargaLeer) | ru_mask << 4;
+""")
+marker = "    for (const ImagenNativa* imagen : imagenes) {\n      if (imagen) {\n        contexto_->AnotarAreaDePase("
+s = once(s, marker, """    if (ru_mask) {
+      if (!borrar_z_humo) borrados = {};
+      uint32_t n = 0;
+      for (uint32_t i = 0; i < 5; ++i) {
+        if (!imagenes[i]) continue;
+        if (ru_mask >> i & 1) {
+          auto* o = ru_clear::find(imagenes[i]->imagen);
+          borrados[n] = o->value;
+          o->from = alto_pase;
+          ++ru_clear::in_pass;
+          if (alto_pase >= imagenes[i]->alto) ru_clear::drop(imagenes[i]->imagen);
+        }
+        ++n;
+      }
+      inicio.clearValueCount = n;
+      inicio.pClearValues = borrados.data();
+    }
+""" + marker)
+s = once(s, "  bool BorrarProfundidadEnPase(VkCommandBuffer comandos,", """  bool ClearOwed(const ru_clear::Owed& o) {
+    TerminarPase();  // may submit, so take the command buffer after it
+    const VkCommandBuffer cmd = contexto_->ComandosTrabajo();
+    if (!cmd) return false;
+    const bool color = o.image.formato != VK_FORMAT_D24_UNORM_S8_UINT &&
+                       o.image.formato != VK_FORMAT_D32_SFLOAT_S8_UINT;
+    uint32_t formatos[5] = {};
+    std::array<VkImageView, 5> vistas{};
+    formatos[color ? 0 : 4] = uint32_t(o.image.formato);
+    vistas[color ? 0 : 4] = o.image.vista;
+    const VkRenderPass pase = PaseDe(formatos, kCargaBorrar);
+    if (!pase) return false;
+    const VkFramebuffer framebuffer = FramebufferDe(pase, vistas, o.image.ancho, o.image.alto);
+    if (!framebuffer) return false;
+    VkRenderPassBeginInfo inicio{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    inicio.renderPass = pase;
+    inicio.framebuffer = framebuffer;
+    inicio.renderArea = {{0, int32_t(o.from)}, {o.image.ancho, o.image.alto - o.from}};
+    inicio.clearValueCount = 1;
+    inicio.pClearValues = &o.value;
+    dfn_.vkCmdBeginRenderPass(cmd, &inicio, VK_SUBPASS_CONTENTS_INLINE);
+    dfn_.vkCmdEndRenderPass(cmd);
+    return true;
+  }
+
+  bool BorrarProfundidadEnPase(VkCommandBuffer comandos,""")
+s = once(s, "  bool CrearDescriptores() {\n", """  bool CrearDescriptores() {
+    ru_clear::clearNow = [this](const ru_clear::Owed& o) { return ClearOwed(o); };
 """)
 save(name, s)
 
@@ -254,4 +471,43 @@ patch_once(marker, """lecturas_pendientes_.clear();
                 (unsigned long long)ru_deferred_, (unsigned long long)envios_);
     }
     if (esperar) {""")
+patch_once("REXCVAR_DEFINE_BOOL(ru_wait_scene,", """REXCVAR_DEFINE_BOOL(ru_sync_passes, true, "GPU", "Memory dependencies around native render passes");
+REXCVAR_DEFINE_BOOL(ru_sync_transfers, true, "GPU", "Memory barriers between consecutive transfers");
+REXCVAR_DEFINE_BOOL(ru_defer_clears, true, "GPU", "Clear render targets inside the pass that uses them");
+REXCVAR_DEFINE_BOOL(ru_wait_scene,""")
+s = include_sync(sync_transfers(s, "comandos_trabajo_", 15))
+s = sync_transfers(s, "comandos", 2)
+# The output pass can also sample an image whose last write was a copy.
+end = s.index("dfn_.vkCmdPipelineBarrier(comandos_salida_[s],")
+start = s.rindex("if (desde_destino) {", 0, end)
+assert end - start < 600
+s = s[:start] + s[start:].replace("if (desde_destino) {", "if (desde_destino || REXCVAR_GET(ru_sync_transfers)) {", 1)
+
+# Owed clears. Every other access to an image must settle its clear first.
+order = r"( *)(ru_sync::beforeTransfer\(dfn_, (?:comandos_trabajo_|comandos)\);\n *"
+s, count = re.subn(order + r"copiar_imagen_\(comandos_trabajo_, ([\w.>-]+), VK_IMAGE_LAYOUT_GENERAL,"
+                   r"\s*([\w.>-]+),\s*VK_IMAGE_LAYOUT_GENERAL,\s*1,\s*&([\w.]+)\);)",
+                   r"\1ru_clear::beforeCopy(\3, \4, \5);\n\1\2", s)
+assert count == 7, count
+s, count = re.subn(order + r"blit_\(comandos_trabajo_, ([\w.>-]+), VK_IMAGE_LAYOUT_GENERAL,\s*([\w.>-]+),)",
+                   r"\1ru_clear::need(\3);\n\1ru_clear::need(\4);\n\1\2", s)
+assert count == 2, count
+s, count = re.subn(order + r"dfn_\.vkCmdCopyImageToBuffer\(comandos_trabajo_, ([\w.>-]+),)",
+                   r"\1ru_clear::need(\3);\n\1\2", s)
+assert count == 2, count
+s, count = re.subn(order + r"(?:borrar_profundidad_|dfn_\.vkCmdClearColorImage)\(comandos(?:_trabajo_)?,"
+                   r"\s*([\w.>-]+),)", r"\1ru_clear::drop(\3);\n\1\2", s)
+assert count == 6, count
+s, count = re.subn(r"( *)std::swap\(destino\.imagen, ([\w.>-]+)\);",
+                   r"\1ru_clear::need(destino.imagen);\n\1ru_clear::need(\2);\n\g<0>", s)
+assert count == 3, count
+patch_once("    if (imagen.imagen != VK_NULL_HANDLE) dfn_.vkDestroyImage(",
+           "    ru_clear::drop(imagen.imagen);\n    if (imagen.imagen != VK_NULL_HANDLE) dfn_.vkDestroyImage(")
+marker = "Imagen* const origen_frontal = FrontalAlPresentar(base, ancho, alto);"
+patch_once(marker, marker + "\n    if (origen_frontal) ru_clear::need(origen_frontal->imagen, alto ? alto : UINT32_MAX);")
+patch_once("        if (!BorrarColorAreaUtil(*destino_render, color)) {", """        if (ru_clear::defer(*destino_render, VkClearValue{.color = color})) {
+          QuitarBanda(*destino_render);
+        } else if (!BorrarColorAreaUtil(*destino_render, color)) {""")
+marker = "    if (!profundidad->admite_destino_de_copia && dibujos_) {"
+patch_once(marker, "    if (ru_clear::defer(*profundidad, VkClearValue{.depthStencil = valor})) return;\n" + marker)
 save(name, s)

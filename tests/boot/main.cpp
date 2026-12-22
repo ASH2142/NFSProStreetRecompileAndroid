@@ -21,6 +21,7 @@
 #include <unistd.h>
 
 #ifdef RU_APK
+#include "kgsl.h"
 #include "tiling.h"
 #include <android/log.h>
 #include <sys/system_properties.h>
@@ -109,6 +110,8 @@ static int boot(bool a2dp = false) {
   fprintf(stderr, "RU audio profile %s\n", a2dp ? "a2dp" : "default");
   // Debug-only tuning: each non-comment line is cvar=value. Kept in the
   // app's private files directory (files/debug.cfg), outside the APK and Git.
+  // UBWC needs the ru_sync barriers. TU_DEBUG=gmem,noubwc in debug.cfg disables it.
+  std::string tu_debug = "gmem";
   {
     std::ifstream cfg(root / "debug.cfg");
     std::string line;
@@ -120,6 +123,15 @@ static int boot(bool a2dp = false) {
         continue;
       const auto name = line.substr(0, sep);
       const auto value = line.substr(sep + 1);
+      if (name == "TU_DEBUG") {
+        tu_debug = value;
+        fprintf(stderr, "RU TU_DEBUG=%s\n", value.c_str());
+        continue;
+      }
+      if (name == "RU_FAKE_EPROTO") {
+        setenv("RU_FAKE_EPROTO", "1", 1);
+        continue;
+      }
       const bool ok = rex::cvar::SetFlagByName(name, value);
       fprintf(stderr, "RU cvar %s=%s %s\n", name.c_str(), value.c_str(),
               ok ? "ok" : "unknown");
@@ -144,13 +156,15 @@ static int boot(bool a2dp = false) {
     __system_property_get("ro.soc.model", soc);
     const bool system_driver = std::strcmp(soc, "SM8750") == 0;
     rex::cvar::SetFlagByName("android_gpu_driver_name", system_driver ? "" : "libturnip.so");
-    if (!system_driver) setenv("TU_DEBUG", "gmem,noubwc", 1);
-    __android_log_print(ANDROID_LOG_INFO, "ProStreet", "Vulkan SoC=%s driver=%s", soc,
-                        system_driver ? "system" : "Turnip");
+    if (!system_driver) setenv("TU_DEBUG", tu_debug.c_str(), 1);
+    __android_log_print(ANDROID_LOG_INFO, "ProStreet", "Vulkan SoC=%s driver=%s TU_DEBUG=%s", soc,
+                        system_driver ? "system" : "Turnip",
+                        system_driver ? "-" : tu_debug.c_str());
     nfsmw::nativo::ActivarPorProStreet();
     config.graphics = nfsmw::nativo::CrearSistemaGrafico();
     if (!config.graphics || config.graphics->SetupPresentation(nullptr))
       _exit(6);
+    if (!system_driver) ru_kgsl::install();
   }
 #endif
   config.kernel_init = rex::kernel::InitializeKernel;
@@ -292,6 +306,12 @@ extern "C" void readPad(PPCContext &ctx, uint8_t *base, PPCFunc *original) {
 #endif
 
 #ifdef RU_APK
+// Frames the game has presented since launch, for the on-screen counter.
+extern "C" JNIEXPORT jlong JNICALL
+Java_dev_ash_ruboot_Boot_frames(JNIEnv *, jobject) {
+  return jlong(nfsmw::nativo::SwapsNativos());
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_dev_ash_ruboot_Boot_background(JNIEnv *, jobject, jboolean hidden) {
   rex::cvar::SetFlagByName("audio_mute", hidden ? "true" : "false");

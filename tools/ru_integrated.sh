@@ -7,4 +7,4 @@ test -s "$RU_KEYSTORE" && test -s "$RU_PASSWORD_FILE" || exit 1
 bash tools/ru_module.sh
 bash tools/ru_apk.sh --personal
 cd build
-shasum -a 256 ProStreet-RU-TU2-0.4.0-arm64.apk > ProStreet-RU-TU2-0.4.0-arm64.apk.sha256
+shasum -a 256 ProStreet-RU-TU2-0.5.0-arm64.apk > ProStreet-RU-TU2-0.5.0-arm64.apk.sha256

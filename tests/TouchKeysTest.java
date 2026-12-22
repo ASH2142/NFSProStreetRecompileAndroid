@@ -14,6 +14,11 @@ public class TouchKeysTest {
                 check(hit(x, y[i], span) == bits[i]);
                 check(x - width(i)/2 >= 0 && x + width(i)/2 <= span);
             }
+            // The FPS counter must not cover or steal any control.
+            float fx = fpsX(span, true), fy = fpsY(true);
+            for (float px = fx; px <= fx+FPS_W; px += .5f)
+                for (float py = fy-.8f; py <= fy+FPS_H; py += .5f)
+                    check(hit(px, py, span) == 0);
             TouchKeys k = new TouchKeys();
             k.down(17, CX+.5f, CY, span);
             check(k.mask == STICK && k.lx == 0 && k.ly == 0);

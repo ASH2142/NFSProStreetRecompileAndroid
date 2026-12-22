@@ -179,13 +179,33 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     }
 
     private native void background(boolean hidden);
+    private native long frames();
+
+    // Same reading as NFSMW-Recompiled-Mobile: average over half a second.
+    private final android.os.Handler clock = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long lastFrames, lastTime;
+    private final Runnable measure = new Runnable() {
+        @Override public void run() {
+            if (started && touchPad != null) {
+                long count = frames(), now = System.nanoTime();
+                if (lastTime != 0) touchPad.speed(count - lastFrames, now - lastTime);
+                lastFrames = count;
+                lastTime = now;
+            }
+            clock.postDelayed(this, 500);
+        }
+    };
 
     @Override protected void onResume() {
         super.onResume();
+        lastTime = 0;
+        clock.removeCallbacks(measure);
+        clock.post(measure);
         if (started) background(false);
     }
 
     @Override protected void onPause() {
+        clock.removeCallbacks(measure);
         if (started) background(true);
         analogLt = analogRt = stickLx = stickLy = stickRx = stickRy = 0;
         keyMask = hatMask = 0;

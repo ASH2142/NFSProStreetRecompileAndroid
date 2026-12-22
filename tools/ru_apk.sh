@@ -27,6 +27,12 @@ manifest="$src/AndroidManifest.xml"
 if [ "${1:-}" = --personal ]; then
   for so in "$lib"/*hook*.so; do llvm-strip "$so"; done
   sed 's/package="dev.ash.prostreet.launcher"/package="dev.ash.prostreet.personal"/;s/android:label="ProStreet Launcher"/android:label="ProStreet RU TU2"/' "$manifest" >AndroidManifest.xml
+  # Lab only: run-as access to debug.cfg and device.log. Never for a release key.
+  if [ "${RU_DEBUGGABLE:-}" = 1 ]; then
+    test -z "${RU_KEYSTORE:-}"
+    sed -i.bak 's/<application /<application android:debuggable="true" /' AndroidManifest.xml
+    grep -q 'android:debuggable="true"' AndroidManifest.xml
+  fi
   manifest=AndroidManifest.xml
   cp ../../private/711A72AA/modules/libprostreet_ru.so "$lib/libru_boot.so"
 fi
@@ -61,7 +67,7 @@ apksigner verify signed.apk
 if [ "${1:-}" = --personal ]; then
   python3 ../../tools/ru_verify_apk.py signed.apk --integrated
   if [ -n "${RU_KEYSTORE:-}" ]; then
-    mv signed.apk ../ProStreet-RU-TU2-0.4.0-arm64.apk
+    mv signed.apk ../ProStreet-RU-TU2-0.5.0-arm64.apk
   else
     mv signed.apk ../../private/ProStreetPersonal.apk
   fi

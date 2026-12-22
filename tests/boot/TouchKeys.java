@@ -25,6 +25,10 @@ final class TouchKeys {
         if (i == 12 || i == 13) return span / 2 + x[i];
         return x[i] < 0 ? span + x[i] : x[i];
     }
+    // Counter box: next to the pad switch, or below the top row while keys show.
+    static final float FPS_W = 27, FPS_H = 5.4f;
+    static float fpsX(float span, boolean keys) { return keys ? span/2 - 43 : 24; }
+    static float fpsY(boolean keys) { return keys ? 14 : .8f; }
     static int hit(float px, float py, float span) {
         if (Math.hypot(px-CX, py-CY) <= RADIUS+5) return STICK;
         for (int i = 0; i < bits.length; i++)

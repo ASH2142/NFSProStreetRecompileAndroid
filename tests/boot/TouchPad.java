@@ -12,12 +12,16 @@ import static dev.ash.ruboot.TouchKeys.*;
 final class TouchPad extends View {
     private final Boot owner;
     private final SharedPreferences prefs;
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // Text sizes are a few scaled units: keep glyph advances unrounded.
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG
+            | Paint.LINEAR_TEXT_FLAG);
     private final TouchKeys keys = new TouchKeys();
     private boolean visibleKeys;
     private float unit, span, top;
     private static final String[] LEVELS = {"50%", "75%", "100%"};
     private int level;
+    private boolean showFps;
+    private String speed = "-- fps";
 
     TouchPad(Boot owner) {
         super(owner);
@@ -25,6 +29,7 @@ final class TouchPad extends View {
         prefs = owner.getSharedPreferences("controls", 0);
         visibleKeys = prefs.getBoolean("touch", false);
         level = prefs.getInt("opacity", 1);
+        showFps = prefs.getBoolean("fps", true);
         p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Typeface.DEFAULT_BOLD);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -103,6 +108,29 @@ final class TouchPad extends View {
         c.restore();
     }
 
+    void speed(long frames, long nanos) {
+        String text = frames <= 0 || nanos <= 0 ? "-- fps" : String.format(java.util.Locale.ROOT,
+                "%.0f fps  %.1f ms", frames * 1e9 / nanos, nanos / 1e6 / frames);
+        if (text.equals(speed)) return;
+        speed = text;
+        if (showFps) invalidate();
+    }
+
+    private float fpsWidth() { return showFps ? FPS_W : 9; }
+
+    private void counter(Canvas c) {
+        float x = fpsX(span,visibleKeys), y = fpsY(visibleKeys);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(showFps ? 0x99000000 : 0x55000000);
+        c.drawRect(x,y,x+fpsWidth(),y+FPS_H,p);
+        p.setColor(showFps ? 0xffffffff : 0x99ffffff);
+        p.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+        p.setTextSize(showFps ? 2.9f : 2.6f);
+        c.drawText(showFps ? speed : "FPS",x+fpsWidth()/2,
+                y+FPS_H/2-(p.ascent()+p.descent())/2,p);
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+    }
+
     private void stick(Canvas c) {
         boolean active = (keys.mask & STICK) != 0;
         p.setStyle(Paint.Style.FILL);
@@ -134,6 +162,7 @@ final class TouchPad extends View {
         c.translate(0,top);
         c.scale(unit,unit);
         key(c,12,8,20,10,visibleKeys ? "СКРЫТЬ" : "ПАД",0);
+        counter(c);
         if (visibleKeys) {
             key(c,span-46,8,17,10,LEVELS[level],0);
             stick(c);
@@ -175,6 +204,13 @@ final class TouchPad extends View {
             if (Math.abs(py-8) <= 5 && Math.abs(px-12) <= 10) {
                 visibleKeys = !visibleKeys;
                 prefs.edit().putBoolean("touch", visibleKeys).apply();
+                invalidate();
+                return true;
+            }
+            float fx = fpsX(span,visibleKeys), fy = fpsY(visibleKeys);
+            if (px >= fx && px <= fx+fpsWidth() && py >= fy-.8f && py <= fy+FPS_H) {
+                showFps = !showFps;
+                prefs.edit().putBoolean("fps", showFps).apply();
                 invalidate();
                 return true;
             }
