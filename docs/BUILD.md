@@ -1,6 +1,6 @@
 # Локальная сборка для Retroid Pocket 5
 
-[Вернуться к установке](../README.md#установка)
+[Вернуться к установке](../README.ru.md#установка)
 
 Скрипты рассчитаны на macOS Apple Silicon и Bash. Запускайте команды из корня проекта. Понадобятся Git, Python 3.10+, Ninja, make, rsync, xxd и Android Build Support из Unity с OpenJDK, NDK r27c, Android SDK Platform 34, Build Tools 36.0.0 и Platform Tools. В Android SDK установите CMake 3.22.1.
 
@@ -64,7 +64,7 @@ bash tools/ru_apk.sh --personal
 
 Локальная сборка с тестовой подписью сохраняется в `private/ProStreetPersonal.apk`. Чтобы включить поддержку своих DLC, поместите пакеты в `game/45410822/00000002/` до запуска `ru_module.sh`.
 
-[Установка с папкой game](../README.md#установка)
+[Установка с папкой game](../README.ru.md#установка)
 
 ## Проверка воспроизводимости
 

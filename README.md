@@ -1,82 +1,96 @@
 <p align="center">
-  <img src="docs/media/icon.svg" width="112" alt="Иконка ProStreet RU TU2">
+  <img src="docs/media/icon.svg" width="112" alt="ProStreet RU TU2 icon">
 </p>
 
 <h1 align="center">Need for Speed: ProStreet</h1>
 
-<p align="center">Android ARM64 · Русская версия TU2 · Геймпад и сенсорное управление</p>
+<p align="center"><b>English</b> · <a href="README.ru.md">Русский</a></p>
+
+<p align="center">Android ARM64 · Russian version, TU2 · Gamepad and touch controls</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.5.0/ProStreet-RU-TU2-0.5.0-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.5.0 для Android ARM64 (87,4 МБ)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.6.0/ProStreet-RU-TU2-0.6.0-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.6.0 for Android ARM64 (87.4 MB)"></a>
 </p>
 
 <p align="center">
-  <a href="#установка">Установка</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.5.0/ProStreet-RU-TU2-0.5.0-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.5.0">Страница релиза</a>
+  <a href="#installation">Installation</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.6.0/ProStreet-RU-TU2-0.6.0-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.6.0">Release page</a>
 </p>
 
-## Что нового в 0.5.0
+> The app runs only the Russian Xbox 360 version of the game (Media ID `711A72AA`), so the game and the app's own screens are in Russian. Other versions are not supported.
 
-- **Выше FPS на Retroid Pocket 5.** В Чикаго около 45 FPS вместо 36, в Портленде 48–50 вместо 43. Качество графики не снижено.
-- **Счётчик FPS и времени кадра.** Показывает частоту кадров самой игры. Касание сворачивает его в метку «FPS», повторное возвращает.
-- **Защита от застывшей картинки на устройствах с Turnip.** Раньше после сбоя GPU изображение могло остановиться до перезапуска игры. Исправление проверено на имитации сбоя. Короткие рывки при сбоях остаются возможны.
-- **Порядок работы Vulkan.** Добавлены зависимости между проходами и копиями, очистка буферов перенесена внутрь прохода.
+## What's new in 0.6.0
 
-На Snapdragon 8 Elite (RMX6699) в Чикаго около 57 FPS, как и в 0.4.0. Замеры сделаны в разных заездах, поэтому сравнение приблизительное.
+- **New touch controls.** Only the buttons you need, and the panel switches between race and menus by itself.
+- **Nitrous on the throttle.** Keep your thumb on the pedal and slide it up onto the bottle.
+- **Its own speedometer.** Speed, gear, rpm and nitrous are shown above the pedals. Turbo boost is not shown.
+- **Minimap between the times list and the steering.** It is no longer hidden under the buttons and can be switched off.
+- **Drag races.** A gear shifter appears, and only the throttle and pause remain while you warm the tyres.
 
-## Сенсорное управление
+Gamepads work as before: while you use one, the panel is hidden and the game's interface is left unchanged. Checked in a race on Retroid Pocket 5.
 
-Нажмите **ПАД** в левом верхнем углу. Удерживайте газ правым пальцем и отклоняйте стик левым. Чем дальше стик от центра, тем сильнее поворот. Третьим пальцем можно включить нитро или сменить камеру, продолжая рулить.
+**Known issue.** On Retroid Pocket 5 the GPU occasionally hangs. The console recovers by itself and you see a short stutter. If the picture ever freezes completely, restart the game.
 
-| Элемент | Действие |
+## Touch controls
+
+| In a race | Action |
 |---|---|
-| Левый стик | Плавное руление с мёртвой зоной 8% |
-| Крестовина | Навигация в меню |
-| RT · LT | Газ · тормоз и задний ход |
-| A · B · X в гонке | Ручник · нитро · камера |
-| START | Пауза |
+| Arrow buttons | Steering. A joystick with gradual steering can be chosen in the settings |
+| Right pedal | Throttle. The bottle at its top is nitrous |
+| Wide pedal | Brake and reverse. You can slide from it onto the throttle |
+| Lever above the brake | Handbrake |
+| Mirror at the bottom | Look back |
+| Left column, top to bottom | Settings, pause, camera, reset to track |
 
-Каждое касание закрепляется за своей кнопкой до отпускания. Если палец соскользнёт с газа на тормоз, машина продолжит разгоняться.
+Menus show a direction pad, A, B, X, Y, LB, RB and START.
 
-Кнопка с процентами переключает видимость панели между 50%, 75% и 100%. Настройка сохраняется. Кнопка **СКРЫТЬ** убирает панель. При использовании физического геймпада панель скрывается автоматически, если вы не удерживаете экранные кнопки.
+The **gear icon** opens the settings: steering type (Руль), button visibility of 50, 75 or 100% (Видимость), FPS counter (FPS) and minimap (Карта). The minimap can only be switched during a race.
 
-### Сенсорная панель на RMX6699
+Pressing anything on a physical gamepad hides the panel, touching the screen brings it back.
 
-<p align="center">
-  <a href="docs/media/rmx-panel.png"><img src="docs/media/rmx-panel.png" width="100%" alt="Панель 0.4.0 на RMX6699 с прозрачными педалями и аналоговым стиком"></a><br>
-  <a href="docs/media/rmx-nitro.png"><img src="docs/media/rmx-nitro.png" width="49%" alt="Поворот с нитро в Чикаго"></a>
-  <a href="docs/media/rmx-camera.png"><img src="docs/media/rmx-camera.png" width="49%" alt="Одновременно нажаты стик, газ и смена камеры"></a>
-</p>
-
-Слева — поворот с нитро, справа — смена камеры с удержанием газа и стика. Кадры сняты в 0.4.0, счётчика FPS на них ещё нет. В релизе заливка педалей и стика стала прозрачнее, чтобы лучше видеть спидометр и карту.
-
-## Скриншоты с Retroid Pocket 5
+### The panel on Snapdragon 8 Elite (RMX6699)
 
 <p align="center">
-  <a href="docs/media/menu.png"><img src="docs/media/menu.png" width="49%" alt="Главное меню карьеры"></a>
-  <a href="docs/media/pack.png"><img src="docs/media/pack.png" width="49%" alt="Борьба за позицию в первом повороте"></a><br>
-  <a href="docs/media/hood.png"><img src="docs/media/hood.png" width="49%" alt="Вид с капота на трассе в Чикаго"></a>
-  <a href="docs/media/finish.png"><img src="docs/media/finish.png" width="49%" alt="Финишная прямая третьего круга"></a>
+  <a href="docs/media/rmx-race.png"><img src="docs/media/rmx-race.png" width="100%" alt="Race in Chicago: steering, pedals, speedometer and minimap"></a><br>
+  <a href="docs/media/rmx-menu.png"><img src="docs/media/rmx-menu.png" width="70%" alt="Menu buttons on the drag results screen"></a>
 </p>
 
-## Установка
+## Performance
 
-**Обновление с релизных версий 0.3.0–0.4.0.** Установите APK поверх текущей версии. Удалять приложение и заново копировать папку `game` не нужно.
+| Device | Chicago | Portland |
+|---|---|---|
+| Snapdragon 8 Elite (RMX6699) | about 57 FPS | — |
+| Retroid Pocket 5 | about 45 FPS | 48–50 FPS |
 
-**Первая установка**
+Measured in version 0.5.0 in different races, so the figures are approximate.
 
-Понадобятся Android 10 или новее, около 8 ГБ свободного места и своя распакованная русская копия игры для Xbox 360 с Media ID `711A72AA` и обновлением TU2.
+## Retroid Pocket 5 screenshots
 
-1. Установите APK и один раз откройте **ProStreet RU TU2**.
-2. Скопируйте папку `game` целиком в `Android/data/dev.ash.prostreet.personal/files/ProStreet/` во внутренней памяти устройства.
-3. Вернитесь в приложение и нажмите **Проверить файлы**. Приложение само применит TU2 и установит поддерживаемые DLC.
+<p align="center">
+  <a href="docs/media/menu.png"><img src="docs/media/menu.png" width="49%" alt="Career main menu"></a>
+  <a href="docs/media/pack.png"><img src="docs/media/pack.png" width="49%" alt="Fighting for position in the first corner"></a><br>
+  <a href="docs/media/hood.png"><img src="docs/media/hood.png" width="49%" alt="Hood view in Chicago"></a>
+  <a href="docs/media/finish.png"><img src="docs/media/finish.png" width="49%" alt="Finish straight on the third lap"></a>
+</p>
 
-**Оставьте папку `game` на устройстве.** Игра читает файлы прямо из неё.
+## Installation
 
-### Содержимое папки game
+**Updating from release versions 0.3.0–0.5.0.** Install the APK over the current version. There is no need to uninstall the app or copy the `game` folder again.
 
-Используйте оригинальный `default.xex` с диска без заранее применённого TU2. Папка `45410822` с DLC необязательна.
+**First installation**
+
+You need Android 10 or newer, about 8 GB of free space and your own extracted Russian Xbox 360 copy of the game with Media ID `711A72AA` and title update TU2.
+
+1. Install the APK and open **ProStreet RU TU2** once.
+2. Copy the whole `game` folder to `Android/data/dev.ash.prostreet.personal/files/ProStreet/` in the device's internal storage.
+3. Return to the app and tap **Проверить файлы** (Check files). The app applies TU2 and installs supported DLC by itself.
+
+**Keep the `game` folder on the device.** The game reads its files directly from it.
+
+### Contents of the game folder
+
+Use the original `default.xex` from the disc, without TU2 applied beforehand. The `45410822` folder with DLC is optional.
 
 ```text
 ProStreet/
@@ -92,12 +106,12 @@ ProStreet/
         └── 00000002/
 ```
 
-Если приложение не находит игру, проверьте путь `ProStreet/game/NFSPS/default.xex`. Частая ошибка — лишняя папка `game/game`.
+If the app cannot find the game, check the path `ProStreet/game/NFSPS/default.xex`. A common mistake is an extra `game/game` folder.
 
 <details>
-<summary>Если нет доступа к Android/data, скопируйте игру через ADB</summary>
+<summary>If Android/data is not accessible, copy the game with ADB</summary>
 
-Включите отладку по USB, подключите устройство к компьютеру и выполните команды из каталога, в котором лежит папка `game`.
+Enable USB debugging, connect the device to a computer and run these commands from the directory that contains the `game` folder.
 
 ```sh
 adb shell mkdir -p /sdcard/Android/data/dev.ash.prostreet.personal/files/ProStreet
@@ -106,10 +120,10 @@ adb push game /sdcard/Android/data/dev.ash.prostreet.personal/files/ProStreet/
 
 </details>
 
-На Snapdragon 8 Elite (SM8750) приложение автоматически выбирает системный Vulkan. На остальных устройствах, включая Retroid Pocket 5, используется Turnip.
+On Snapdragon 8 Elite (SM8750) the app picks the system Vulkan driver automatically. Other devices, including Retroid Pocket 5, use Turnip.
 
-## Благодарности
+## Credits
 
-Проект опирается на [ProStreet NX](https://github.com/Wivi2013/prostreet-nx), [NFSMW Recompiled Mobile](https://github.com/victorgbd/NFSMW-Recompiled-Mobile), [ReXGlue](https://github.com/rexglue/rexglue-sdk) и [libadrenotools](https://github.com/bylaws/libadrenotools). Неофициальный проект, не связан с Electronic Arts.
+The project builds on [ProStreet NX](https://github.com/Wivi2013/prostreet-nx), [NFSMW Recompiled Mobile](https://github.com/victorgbd/NFSMW-Recompiled-Mobile), [prostreet-ios](https://github.com/DogFoxX/prostreet-ios) (touch control layout), [ReXGlue](https://github.com/rexglue/rexglue-sdk) and [libadrenotools](https://github.com/bylaws/libadrenotools). This is an unofficial project, not affiliated with Electronic Arts.
 
-[Сведения о лицензиях](docs/RELEASE.md)
+[License information](docs/RELEASE.md) (in Russian)

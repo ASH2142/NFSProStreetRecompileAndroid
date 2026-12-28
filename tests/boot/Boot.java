@@ -15,12 +15,11 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     private int keyMask, touchMask;
     private TouchPad touchPad;
 
-    private int touchX, touchY;
+    private int touchX;
 
     void touch(TouchKeys keys) {
         touchMask = keys.mask;
         touchX = keys.lx;
-        touchY = keys.ly;
         pushButtons();
         pushAxes();
     }
@@ -46,8 +45,10 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         int lx = debugSteer != 0 ? debugSteer : stickLx;
         if ((touchMask & TouchKeys.LT) != 0) lt = 255;
         if ((touchMask & TouchKeys.RT) != 0) rt = 255;
-        boolean steering = (touchMask & TouchKeys.STICK) != 0;
-        axes(steering ? touchX : lx, steering ? touchY : stickLy, stickRx, stickRy, lt, rt);
+        int ry = stickRy;
+        if ((touchMask & TouchKeys.SHIFT_UP) != 0) ry = 32767;
+        if ((touchMask & TouchKeys.SHIFT_DOWN) != 0) ry = -32767;
+        axes(touchX != 0 ? touchX : lx, stickLy, stickRx, ry, lt, rt);
     }
 
     private static int axisInt(MotionEvent event, int axis) {
@@ -184,6 +185,20 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     // Same reading as NFSMW-Recompiled-Mobile: average over half a second.
     private final android.os.Handler clock = new android.os.Handler(android.os.Looper.getMainLooper());
     private long lastFrames, lastTime;
+
+    // What the race needs from the touch panel, and the values of its gauges.
+    private native void hud(boolean touch, int[] out);
+    native void map(boolean on); // the game's own minimap setting
+    private final int[] gauges = new int[TouchKeys.VALUES];
+    private final Runnable watch = new Runnable() {
+        @Override public void run() {
+            if (started && touchPad != null) {
+                hud(touchPad.active(), gauges);
+                touchPad.hud(gauges);
+            }
+            clock.postDelayed(this, (gauges[0] & TouchKeys.RACE) != 0 ? 33 : 100);
+        }
+    };
     private final Runnable measure = new Runnable() {
         @Override public void run() {
             if (started && touchPad != null) {
@@ -201,11 +216,14 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         lastTime = 0;
         clock.removeCallbacks(measure);
         clock.post(measure);
+        clock.removeCallbacks(watch);
+        clock.post(watch);
         if (started) background(false);
     }
 
     @Override protected void onPause() {
         clock.removeCallbacks(measure);
+        clock.removeCallbacks(watch);
         if (started) background(true);
         analogLt = analogRt = stickLx = stickLy = stickRx = stickRy = 0;
         keyMask = hatMask = 0;
@@ -320,6 +338,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         layout.addView(view);
         touchPad = new TouchPad(this);
         layout.addView(touchPad);
+        layout.addView(touchPad.speedo);
         setContentView(layout);
     }
 

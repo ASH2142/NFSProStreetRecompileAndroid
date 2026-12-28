@@ -26,6 +26,10 @@
 #include <android/log.h>
 #include <sys/system_properties.h>
 #include <cstring>
+#include <cmath>
+#include <ctime>
+#include <jni.h>
+#include "hud.h"
 #include <rex/system/xam/content_manager.h>
 
 static void installDlc(rex::Runtime& runtime, const std::filesystem::path& data) {
