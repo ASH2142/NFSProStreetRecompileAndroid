@@ -846,3 +846,99 @@ size = 28
 # Separate entry after blr at 824C33B4, up to the branch at 824C3420.
 [functions."0x824C33B8"]
 size = 108
+
+# Callbacks whose address is only built in code (lis + addi), so discovery misses them.
+# 0x826D84F8 aborted on RP5 twice on 2026-12-29. The others were found by scanning
+# basefile.bin for the same pattern; ProStreet NX already lists the US counterparts.
+[functions."0x8266E208"]
+size = 28
+[functions."0x826D84F8"]
+size = 32
+[functions."0x827819F8"]
+size = 8
+[functions."0x828E8810"]
+size = 24
+[functions."0x828E8828"]
+size = 24
+[functions."0x828F99F8"]
+size = 24
+[functions."0x828F9A10"]
+size = 24
+[functions."0x828F9A28"]
+size = 24
+[functions."0x828F9A40"]
+size = 24
+[functions."0x828F9A58"]
+size = 24
+[functions."0x828F9A70"]
+size = 24
+[functions."0x828F9A88"]
+size = 68
+[functions."0x829108A8"]
+size = 24
+[functions."0x829108C0"]
+size = 24
+[functions."0x829108D8"]
+size = 20
+[functions."0x82910908"]
+size = 24
+[functions."0x8293AC98"]
+size = 24
+[functions."0x8293ACB0"]
+size = 24
+[functions."0x8293ACC8"]
+size = 24
+[functions."0x8293ACE0"]
+size = 20
+[functions."0x8293AD70"]
+size = 20
+[functions."0x8293B3D0"]
+size = 20
+[functions."0x82967EB8"]
+size = 24
+[functions."0x82967ED0"]
+size = 24
+[functions."0x82967EE8"]
+size = 24
+[functions."0x82967F00"]
+size = 24
+[functions."0x82967F18"]
+size = 24
+[functions."0x82967F30"]
+size = 24
+[functions."0x82967F48"]
+size = 24
+[functions."0x82967F60"]
+size = 24
+[functions."0x82967F78"]
+size = 24
+[functions."0x82967F90"]
+size = 24
+[functions."0x82967FA8"]
+size = 24
+[functions."0x82967FC0"]
+size = 60
+[functions."0x8296CA38"]
+size = 48
+[functions."0x8297BB10"]
+size = 24
+[functions."0x829912F0"]
+size = 20
+[functions."0x82991430"]
+size = 20
+[functions."0x82995798"]
+size = 16
+[functions."0x82996890"]
+size = 32
+[functions."0x8299A170"]
+size = 24
+[functions."0x8299A4C0"]
+size = 24
+[functions."0x829F4038"]
+size = 24
+[functions."0x82A2AC18"]
+size = 16
+[functions."0x82A2AC28"]
+size = 120
+[functions."0x82B02898"]
+size = 4

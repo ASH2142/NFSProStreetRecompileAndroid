@@ -1,4 +1,5 @@
 #include "nfspsru_pch.h"
+#include "edition.h"
 #include "nfsps_mw_hooks.h"
 using namespace nfsps::mwport;
 REX_EXTERN(__imp__sub_8287C250);

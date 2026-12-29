@@ -308,10 +308,10 @@ final class TouchPad extends View {
     private float rowX() { return keys.column() + 7; }
     private float rowY(int i) { return 9 + i * (ROW_H + 1); }
     private String row(int i) {
-        return i == 0 ? "Руль: " + (keys.analogue ? "джойстик" : "кнопки")
-                : i == 1 ? "Видимость: " + LEVELS[level] + "%"
-                : i == 2 ? "FPS: " + (showFps ? "вкл" : "выкл")
-                : "Карта: " + (mapOn ? "вкл" : "выкл");
+        return i == 0 ? Lang.t("Руль: ", "Steering: ") + (keys.analogue ? Lang.t("джойстик", "joystick") : Lang.t("кнопки", "buttons"))
+                : i == 1 ? Lang.t("Видимость: ", "Visibility: ") + LEVELS[level] + "%"
+                : i == 2 ? "FPS: " + (showFps ? Lang.t("вкл", "on") : Lang.t("выкл", "off"))
+                : Lang.t("Карта: ", "Map: ") + (mapOn ? Lang.t("вкл", "on") : Lang.t("выкл", "off"));
     }
     // The minimap belongs to the game and can only be changed in a race.
     private int rows() { return (keys.race & RACE) != 0 ? 4 : 3; }
@@ -467,7 +467,7 @@ final class TouchPad extends View {
             label(c,gear == 0 ? "R" : gear == 1 ? "N" : Integer.toString(gear-1),4.6f,4.8f,5,ACCENT);
             label(c,Integer.toString(Math.min(now[1],999)),13,4.8f,6.4f,WHITE);
             p.setTypeface(Typeface.DEFAULT_BOLD);
-            label(c,(now[0]&KMH) != 0 ? "км/ч" : "mph",21.8f,5.8f,2.2f,BORDER);
+            label(c,(now[0]&KMH) != 0 ? Lang.t("км/ч", "km/h") : "mph",21.8f,5.8f,2.2f,BORDER);
             if ((now[0]&NITROUS) != 0) {
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(0xff45494d);

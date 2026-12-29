@@ -2,17 +2,15 @@
 from pathlib import Path
 import hashlib
 import json
+import os
 
-base = Path("private/711A72AA")
-
-
-module_name = "modules/libprostreet_ru.so"
-module = base / module_name
+RU, US = Path("private/711A72AA"), Path("private/23801945")
+module = RU / "modules/libprostreet_ru.so"
 
 
-def files():
+def files(base, shaders):
     yield "game/default.xex", base / "game_root/default.xex"
-    yield "shaders/nfsps_shaders.nfsp", base / "shaders/ru-compact.nfsp"
+    yield "shaders/nfsps_shaders.nfsp", base / "shaders" / shaders
     for name in ("50BOOST.BIN", "NAMES.HOO", "ZDIR.BIN"):
         yield "update/" + name, base / "update" / name
     for folder in ("NFS", "Movies"):
@@ -24,9 +22,12 @@ def files():
             yield f"game/{folder}/{path.name}", path
 
 
-def generate():
+def packages():
     dlc = []
-    for path in sorted(Path("game/45410822/00000002").glob("*")):
+    # Both versions of the game take the same add-ons.
+    found = {p.name: p for folder in ("alternativeGame", "game")
+             for p in Path(folder, "45410822/00000002").glob("*")}
+    for _, path in sorted(found.items()):
         if len(path.name) != 42 or not all(c in "0123456789ABCDEF" for c in path.name):
             continue
         with path.open("rb") as stream:
@@ -39,8 +40,12 @@ def generate():
             for block in iter(lambda: stream.read(1048576), b""):
                 sha.update(block)
         dlc.append(json.dumps(f"{path.name}:{path.stat().st_size}:{sha.hexdigest()}"))
+    return dlc
+
+
+def index(base, shaders, prefix=""):
     names, sizes, hashes = [], [], []
-    for name, path in files():
+    for name, path in files(base, shaders):
         size = path.stat().st_size
         if not size:
             raise ValueError(f"Empty file: {path}")
@@ -48,15 +53,25 @@ def generate():
         sizes.append(f"{size}L")
         hashes.append(json.dumps(hashlib.sha256(path.read_bytes()).hexdigest())
                       if name.startswith("update/") or name.endswith((".xex", ".nfsp")) else "null")
+    def field(name):
+        return prefix + name.capitalize() if prefix else name
+    return f"""    static final String[] {field("names")} = {{{', '.join(names)}}};
+    static final long[] {field("sizes")} = {{{', '.join(sizes)}}};
+    static final String[] {field("hashes")} = {{{', '.join(hashes)}}};
+"""
+
+
+def generate():
+    # PS_ONLY_RU=1 builds without the English version.
+    empty = "".join(f"    static final {t}[] us{n} = {{}};\n"
+                    for t, n in (("String", "Names"), ("long", "Sizes"), ("String", "Hashes")))
+    us = empty if os.environ.get("PS_ONLY_RU") else index(US, "us-compact.nfsp", "us")
     return f"""package dev.ash.ruboot;
 final class GameFiles {{
-    static final String[] dlc = {{{', '.join(dlc)}}};
+    static final String[] dlc = {{{', '.join(packages())}}};
     static final long moduleSize = {module.stat().st_size}L;
     static final String moduleHash = "{hashlib.sha256(module.read_bytes()).hexdigest()}";
-    static final String[] names = {{{', '.join(names)}}};
-    static final long[] sizes = {{{', '.join(sizes)}}};
-    static final String[] hashes = {{{', '.join(hashes)}}};
-}}
+{index(RU, "ru-compact.nfsp")}{us}}}
 """
 
 

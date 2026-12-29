@@ -11,6 +11,7 @@
 .DS_Store
 
 /game/
+/alternativeGame/
 
 # Local runs, signing material and game data
 /memory.md

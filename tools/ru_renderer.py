@@ -379,11 +379,15 @@ for marker, label in [
 save(name, s)
 
 # These four TU2 entry points have matching function boundaries at +0x2e0.
+# The English executable is the one NX was written for.
 name = "nfsps_mw_hooks.cpp"
-s = (nx / name).read_text()
+source = (nx / name).read_text()
+(out / "us").mkdir(exist_ok=True)
+save("us/" + name, '#include "nfspsru_pch.h"\n' + source)
 for address in (0x82879A18, 0x82879E00, 0x82878F40, 0x82879438):
-    s = s.replace(f"sub_{address:X}", f"sub_{address+0x2e0:X}")
-save(name, '#include "nfspsru_pch.h"\n' + s)
+    assert f"sub_{address:X}" in source
+    source = source.replace(f"sub_{address:X}", f"sub_{address+0x2e0:X}")
+save(name, '#include "nfspsru_pch.h"\n' + source)
 
 # SDL does not own the SurfaceView. Use Android's current buffer dimensions.
 surface = Path("build/mw-android/nativo/sdk/src/ui/surface_android.cpp")
@@ -408,24 +412,28 @@ if "ANativeWindow_getWidth(window_)" not in source:
 
 # RU decoder calls both of these helpers directly (header and edge padding).
 name = "nfsps_vp6_native.cpp"
-s = (nx.parent / name).read_text()
-for old, new in (
-    ("8285D410", "8285D6F0"),
-    ("8285EC30", "8285EF10"),
-    ("8285E838", "8285EB18"),
-):
-    assert "sub_" + old in s
-    s = s.replace("sub_" + old, "sub_" + new)
-save(
-    name,
-    '#include "nfspsru_pch.h"\n'
-    + s
-    + """
-REX_EXTERN(sub_8285D6F0) {
-  if (!nfsps_vp6::Decode(ctx,base)) __imp__sub_8285D6F0(ctx,base);
-}
+source = (nx.parent / name).read_text()
+decoder = "8285D410"
+for folder in ("us/", ""):
+    if not folder:
+        for old, new in (
+            ("8285D410", "8285D6F0"),
+            ("8285EC30", "8285EF10"),
+            ("8285E838", "8285EB18"),
+        ):
+            assert "sub_" + old in source
+            source = source.replace("sub_" + old, "sub_" + new)
+        decoder = "8285D6F0"
+    save(
+        folder + name,
+        '#include "nfspsru_pch.h"\n'
+        + source
+        + f"""
+REX_EXTERN(sub_{decoder}) {{
+  if (!nfsps_vp6::Decode(ctx,base)) __imp__sub_{decoder}(ctx,base);
+}}
 """,
-)
+    )
 
 # The upload buffer runs before the draw buffer. Protect the previous
 # frame's readers and resolved reflection faces, then publish all uploads

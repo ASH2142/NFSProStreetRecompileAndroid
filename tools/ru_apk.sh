@@ -20,13 +20,13 @@ for so in ../mw-android/nativo/sdk/out/android-arm64/{librexruntime,libSDL3}.so;
   llvm-strip -o "$lib/$(basename "$so")" "$so"
 done
 cp ../frame/lib/arm64-v8a/{libturnip,libfile_redirect_hook,libgsl_alloc_hook,libhook_impl,libmain_hook}.so "$lib/"
-javac --release 11 -cp "$jar" -d classes "$src/Boot.java" "$src/TouchPad.java" "$src/TouchKeys.java" "$src/GameData.java" "$src/GameModule.java" "$src/DiscData.java" "$src/Settings.java" "$src/Drivers.java" "$src/Launcher.java" ../ru-index/GameFiles.java ../mw-android/nativo/sdk/thirdparty/sdl3/android-project/app/src/main/java/org/libsdl/app/*.java
+javac --release 11 -cp "$jar" -d classes "$src/Boot.java" "$src/CrashLog.java" "$src/TouchPad.java" "$src/TouchKeys.java" "$src/GameData.java" "$src/GameModule.java" "$src/DiscData.java" "$src/Settings.java" "$src/Drivers.java" "$src/Launcher.java" "$src/Edition.java" "$src/Stfs.java" "$src/Lang.java" ../ru-index/GameFiles.java ../mw-android/nativo/sdk/thirdparty/sdl3/android-project/app/src/main/java/org/libsdl/app/*.java
 d8 --min-api 29 --lib "$jar" --output . classes/dev/ash/ruboot/*.class classes/org/libsdl/app/*.class
 aapt2 compile --dir "$src/res" -o icons.zip
 manifest="$src/AndroidManifest.xml"
 if [ "${1:-}" = --personal ]; then
   for so in "$lib"/*hook*.so; do llvm-strip "$so"; done
-  sed 's/package="dev.ash.prostreet.launcher"/package="dev.ash.prostreet.personal"/;s/android:label="ProStreet Launcher"/android:label="ProStreet RU TU2"/' "$manifest" >AndroidManifest.xml
+  sed 's/package="dev.ash.prostreet.launcher"/package="dev.ash.prostreet.personal"/;s/android:label="ProStreet Launcher"/android:label="NFS ProStreet"/' "$manifest" >AndroidManifest.xml
   # Lab only: run-as access to debug.cfg and device.log. Never for a release key.
   if [ "${RU_DEBUGGABLE:-}" = 1 ]; then
     test -z "${RU_KEYSTORE:-}"
@@ -35,6 +35,9 @@ if [ "${1:-}" = --personal ]; then
   fi
   manifest=AndroidManifest.xml
   cp ../../private/711A72AA/modules/libprostreet_ru.so "$lib/libru_boot.so"
+  if [ -z "${PS_ONLY_RU:-}" ]; then
+    cp ../../private/23801945/modules/libprostreet_us.so "$lib/libus_boot.so"
+  fi
 fi
 aapt2 link icons.zip -I "$jar" --manifest "$manifest" -o raw.apk
 mkdir -p assets/licenses
@@ -55,7 +58,10 @@ zip -q raw.apk assets/licenses/*
 zip -q -0 raw.apk classes.dex "$lib"/*.so
 if [ "${1:-}" = --personal ]; then
   cp ../../private/711A72AA/shaders/ru-compact.nfsp assets/mobile.nfsp
-  zip -q -0 raw.apk assets/mobile.nfsp
+  if [ -z "${PS_ONLY_RU:-}" ]; then
+    cp ../../private/23801945/shaders/us-compact.nfsp assets/mobile-us.nfsp
+  fi
+  zip -q -0 raw.apk assets/mobile*.nfsp
 fi
 zipalign -f 4 raw.apk aligned.apk
 if [ -n "${RU_KEYSTORE:-}" ]; then
@@ -67,7 +73,7 @@ apksigner verify signed.apk
 if [ "${1:-}" = --personal ]; then
   python3 ../../tools/ru_verify_apk.py signed.apk --integrated
   if [ -n "${RU_KEYSTORE:-}" ]; then
-    mv signed.apk ../ProStreet-RU-TU2-0.7.0-arm64.apk
+    mv signed.apk ../ProStreet-0.8.0-arm64.apk
   else
     mv signed.apk ../../private/ProStreetPersonal.apk
   fi

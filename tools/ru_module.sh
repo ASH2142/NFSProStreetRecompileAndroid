@@ -9,5 +9,9 @@ if [ ! -f build/vp6/libavcodec/libavcodec.a ]; then bash tools/ru_vp6.sh; fi
 RU_APK=ON bash tools/ru_boot.sh
 mkdir -p private/711A72AA/modules build/ru-index
 llvm-strip -o private/711A72AA/modules/libprostreet_ru.so build/boot/libru_boot.so
+if [ -z "${PS_ONLY_RU:-}" ]; then
+  mkdir -p private/23801945/modules
+  llvm-strip -o private/23801945/modules/libprostreet_us.so build/boot/libus_boot.so
+fi
 python3 tools/ru_data.py >build/ru-index/GameFiles.java.tmp
 mv build/ru-index/GameFiles.java{.tmp,}

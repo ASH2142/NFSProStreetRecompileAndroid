@@ -239,16 +239,19 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        CrashLog.install(this);
+        Launcher.loadLanguage(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(5894);
         String refused = refusal();
         // "play" and "duration" skip the start screen for automated runs.
-        if (refused != null) showLauncher("Этот драйвер не подходит, ему не хватает: " + refused
-                + ". Выберите другой.", true);
+        if (refused != null) showLauncher(Lang.t("Этот драйвер не подходит, ему не хватает: ", "This driver cannot run the game, it lacks: ")
+                + refused + Lang.t(". Выберите другой.", ". Choose another one."), true);
         else if (!personal() || started || getIntent().getBooleanExtra("play", false)
                 || getIntent().getIntExtra("duration", 0) > 0) checkData();
         else showLauncher(marker().exists()
-                ? "Прошлый запуск не дошёл до картинки. Если игра вылетает, смените драйвер." : null, marker().exists());
+                ? Lang.t("Прошлый запуск не дошёл до картинки. Если игра вылетает, смените драйвер.",
+                "The last start did not reach a picture. If the game crashes, change the driver.") : null, marker().exists());
     }
 
     /** What the last driver lacked, written by ru_refuse.h. */
@@ -261,8 +264,13 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     }
 
     private Launcher launcher;
-    private void showLauncher(String notice, boolean driver) {
-        launcher = new Launcher(this, notice, driver, () -> { launcher = null; checkData(); });
+    private void showLauncher(String notice, boolean driver) { openLauncher(notice, driver ? 2 : 0); }
+
+    private void openLauncher(String notice, int section) {
+        launcher = new Launcher(this, notice, section, () -> { launcher = null; checkData(); }, page -> {
+            Launcher.loadLanguage(this);
+            openLauncher(null, page);
+        });
         setContentView(launcher);
     }
 
@@ -280,14 +288,15 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     }
 
     private java.io.File dataRoot;
+    private static Edition edition; // the version being played
     private void checkData() {
         java.io.File external = getExternalFilesDir(null);
         dataRoot = GameData.select(getFilesDir(), external);
-        if (personal()) dataRoot = new java.io.File(getFilesDir(), "disc-v3");
+        if (personal() && edition != null) dataRoot = new java.io.File(getFilesDir(), edition.disc);
         if (started) { showResult(null, external); return; }
         android.widget.TextView status = new android.widget.TextView(this);
         status.setGravity(Gravity.CENTER);
-        status.setText("Проверка файлов…");
+        status.setText(Lang.t("Проверка файлов…", "Checking files…"));
         setContentView(status);
         new Thread(() -> {
             String result = prepare(external, status);
@@ -306,21 +315,30 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
 
     private String prepare(java.io.File external, android.widget.TextView status) {
         if (personal()) {
-            if (external == null) return "Подключи накопитель.";
+            if (external == null) return Lang.t("Подключите накопитель.", "Connect the storage.");
             java.io.File disc = Launcher.folder(this);
-            try (java.io.InputStream shaders = getAssets().open("mobile.nfsp")) {
-                java.nio.file.Files.createDirectories(disc.toPath());
-                DiscData.prepare(disc, dataRoot, shaders,
+            // Create the default folder, so that there is a place to copy the game to.
+            if (disc != null) disc.mkdirs();
+            Edition.Source source = disc == null ? null : Edition.find(disc);
+            if (source == null) return Lang.t("Игра не найдена.", "Game not found.");
+            if (source.problem() != null) return source.problem();
+            edition = source.edition;
+            dataRoot = new java.io.File(getFilesDir(), edition.disc);
+            try (java.io.InputStream shaders = getAssets().open(edition.shaders)) {
+                DiscData.prepare(source, dataRoot, new java.io.File(getFilesDir(), edition.user), shaders,
+                    Launcher.prefs(this).getBoolean("dlc", true),
                     message -> runOnUiThread(() -> status.setText(message)));
                 Launcher.writeConfig(this);
-                System.loadLibrary("ru_boot");
-                runOnUiThread(() -> status.setText("Проверка старых копий файлов…"));
-                long freed = DiscData.reclaim(getFilesDir(), dataRoot);
-                android.util.Log.i("PS-DLC", "reclaimed=" + freed);
+                System.loadLibrary(edition.library);
+                if (edition == Edition.RU) { // copies made by versions before 0.4
+                    runOnUiThread(() -> status.setText(Lang.t("Проверка старых копий файлов…", "Checking old copies of files…")));
+                    long freed = DiscData.reclaim(getFilesDir(), dataRoot);
+                    android.util.Log.i("PS-DLC", "reclaimed=" + freed);
+                }
                 return null;
             } catch (Exception | UnsatisfiedLinkError e) {
                 android.util.Log.e("ProStreet", "Disc import failed", e);
-                return "Ошибка подготовки. " + e.getMessage();
+                return Lang.t("Ошибка подготовки. ", "Preparation failed. ") + e.getMessage();
             }
         }
         String error = external == null && !new java.io.File(dataRoot, "game/default.xex").isFile()
@@ -393,6 +411,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         // Select the playback profile before SDL opens its first stream.
         android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
         boolean a2dp = audio != null && audio.isBluetoothA2dpOn();
+        CrashLog.game(edition, Launcher.driver(this));
         new Thread(() -> run(getFilesDir().getAbsolutePath(), dataRoot.getAbsolutePath(),
                 getApplicationInfo().nativeLibraryDir, seconds, a2dp), "ProStreet").start();
     }

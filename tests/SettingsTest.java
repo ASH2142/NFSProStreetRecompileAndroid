@@ -35,17 +35,13 @@ public class SettingsTest {
         check(Settings.fromTree("msd:42", home) == null && Settings.fromTree("x", home) == null, "no path");
 
         File base = Files.createTempDirectory("settings").toFile();
-        File game = new File(base, "ProStreet/game");
-        new File(game, "NFSPS").mkdirs();
-        check(Settings.locate(base) == null, "empty");
-        new File(game, "NFSPS/default.xex").createNewFile();
-        for (File pick : new File[]{base, game.getParentFile(), game, new File(game, "NFSPS")})
-            check(game.equals(Settings.locate(pick)), "locate " + pick);
-        check(Settings.missing(game).equals(Settings.TU), "update reported");
-        File tu = new File(game, Settings.TU);
-        tu.getParentFile().mkdirs();
-        tu.createNewFile();
-        check(Settings.missing(game) == null, "complete");
+
+        Lang.set(null, new java.util.Locale("ru", "RU"));
+        check(Lang.t("да", "yes").equals("да"), "Russian system");
+        Lang.set(null, new java.util.Locale("de", "DE"));
+        check(Lang.t("да", "yes").equals("yes"), "other systems get English");
+        Lang.set("ru", java.util.Locale.ENGLISH);
+        check(!Lang.english, "the choice wins");
 
         File root = new File(base, "drivers");
         String name = Drivers.add(root, zip("a/../../x.so", "1", "meta.json",

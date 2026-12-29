@@ -20,6 +20,18 @@
 
 > The app runs only the Russian Xbox 360 version of the game (Media ID `711A72AA`), so the game and the app's own screens are in Russian. Other versions are not supported.
 
+## 0.8.0 in development
+
+The download button above still installs **0.7.0**. The source branch includes these changes.
+
+- **Two editions.** The launcher identifies Russian and US Xbox 360 copies from `default.xex` and selects the matching TU2. For the US edition, select the folder containing `default.xex`, `NFS`, `Movies` and `45410822`. Place the update in `45410822/000B0000`. Each edition has separate saves.
+- **Launcher language.** Switch between English and Russian independently of the game edition.
+- **Free DLC cars.** Uncheck this option under Game to disable vehicle packs while keeping your career and tracks. Some cars stay in the dealership with an unavailable price. Check the box and launch again to restore the packs.
+- **Dealership.** Fixed missing function registrations in the Russian edition. Browsing cars on Retroid Pocket 5 no longer reproduced the reported crash.
+- **Last error.** After a crash, reopen the launcher and select Last error → Copy report. Review the text before sharing. The app keeps one local report and never sends it automatically. Native crash details depend on available Android logs.
+
+A two-lap race in Nevada was completed on Retroid Pocket 5 with the US edition. The vehicle pack toggle was tested with the Russian edition.
+
 ## What's new in 0.7.0
 
 - **Start screen.** Choose the game folder, the resolution and the GPU driver, then press **ИГРАТЬ** (Play). It works by touch and with a gamepad.

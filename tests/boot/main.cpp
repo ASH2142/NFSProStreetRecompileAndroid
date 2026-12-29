@@ -6,6 +6,7 @@
 #include <rex/cvar.h>
 #define SDL_MAIN_HANDLED
 #include "nfspsru_pch.h"
+#include "edition.h"
 #include "video.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -22,7 +23,7 @@
 
 #ifdef RU_APK
 #include "kgsl.h"
-#include "../../build/boot/ru_refuse.h"
+#include "ru_refuse.h"
 #include "tiling.h"
 REXCVAR_DECLARE(int32_t, ru_resolution);
 #include <android/log.h>
@@ -69,7 +70,7 @@ static void trace_dac(PPCContext &ctx, uint8_t *base) {
 static std::atomic<bool> entered{false};
 
 static void trace_start(PPCContext &ctx, uint8_t *base) {
-  fprintf(stderr, "RU enter xstart 82A8A470\n");
+  fprintf(stderr, "RU enter xstart %08X\n", PS_ENTRY);
   entered = true;
   entry(ctx, base);
   fprintf(stderr, "RU xstart returned\n");
@@ -88,7 +89,7 @@ static int boot(bool a2dp = false) {
   SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
 #endif
   for (auto *m = PPCFuncMappings; m->guest; ++m) {
-    if (m->guest == 0x82A8A470) {
+    if (m->guest == PS_ENTRY) {
       entry = m->host;
       m->host = trace_start;
     } else if (m->guest == 0x82191C40) {
@@ -160,8 +161,9 @@ static int boot(bool a2dp = false) {
 #ifdef RU_APK
   data = std::filesystem::path(getenv("RU_DATA"));
 #endif
-  rex::Runtime runtime(data / "game", root / "user", data / "update",
-                       root / "cache");
+  // The two versions of the game do not share saves.
+  rex::Runtime runtime(data / "game", root / "user" PS_SUFFIX, data / "update",
+                       root / "cache" PS_SUFFIX);
   rex::RuntimeConfig config;
 #ifdef RU_APK
   {

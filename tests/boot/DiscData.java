@@ -6,65 +6,48 @@ import java.nio.file.StandardCopyOption;
 import java.security.NoSuchAlgorithmException;
 
 final class DiscData {
-    static final String TU = "NFSProStreetRussianTU2/Cache/TU_12K2212_0000020000000.00000000000GG";
-    static final String XEX = "NFSPS/default.xex";
-
     static void require(File file, String hash) throws IOException, NoSuchAlgorithmException {
-        if (!file.isFile()) throw new IOException("Не найден " + file.getName());
+        if (!file.isFile()) throw new IOException(Lang.t("Не найден ", "Not found: ") + file.getName());
         if (!GameData.digest(file).equals(hash))
-            throw new IOException("Неверная версия " + file.getName());
+            throw new IOException(Lang.t("Неверная версия ", "Wrong version of ") + file.getName());
     }
 
-    // These contiguous ranges apply only to the exact RU TU2 container below.
-    static void extract(File source, File dest) throws IOException, NoSuchAlgorithmException {
-        require(new File(source, XEX), "3ef1301e781b19b4881fd29aff85ffcdccfdca30f81189994b30b0050183f7c4");
-        File container = new File(source, TU);
-        require(container, "5ac2e6305eaf0967c348593905ae2be3946826a604e1919ec94ff6e6dd4dfd2e");
-        try (RandomAccessFile tu = new RandomAccessFile(container, "r")) {
-            byte[] patch = new byte[1157120];
-            tu.seek(499712);
-            tu.readFully(patch, 0, 245760);
-            tu.seek(753664);
-            tu.readFully(patch, 245760, 696320);
-            tu.seek(1454080);
-            tu.readFully(patch, 942080, 215040);
-            write(new ByteArrayInputStream(patch), new File(dest, "game/default.xexp"),
-                  patch.length, "fc50b9d717f9895779cdad4a5d604d0114b08eecf85ac97045301d6924d82ad5");
-            for (int i = 0; i < GameFiles.names.length; ++i) {
-                String name = GameFiles.names[i];
-                int offset;
-                switch (name) {
-                    case "update/50BOOST.BIN": offset = 53248; break;
-                    case "update/NAMES.HOO": offset = 1671168; break;
-                    case "update/ZDIR.BIN": offset = 1675264; break;
-                    default: continue;
-                }
-                tu.seek(offset);
-                byte[] bytes = new byte[Math.toIntExact(GameFiles.sizes[i])];
-                tu.readFully(bytes);
-                try (InputStream input = new ByteArrayInputStream(bytes)) {
-                    write(input, new File(dest, name), bytes.length, GameFiles.hashes[i]);
-                }
-            }
+    /** The title update: a patch of the executable and the files it replaces. */
+    static void extract(Edition.Source source, File dest) throws IOException, NoSuchAlgorithmException {
+        Edition edition = source.edition;
+        java.util.Map<String, byte[]> files = Stfs.read(source.update);
+        write(files, "default.xexp", new File(dest, "game/default.xexp"), edition.patchHash);
+        for (int i = 0; i < edition.names.length; ++i) {
+            String name = edition.names[i];
+            if (name.startsWith("update/"))
+                write(files, name.substring("update/".length()), new File(dest, name), edition.hashes[i]);
         }
     }
 
-    static void prepare(File source, File dest, InputStream shaders,
+    private static void write(java.util.Map<String, byte[]> files, String name, File target, String hash)
+            throws IOException, NoSuchAlgorithmException {
+        byte[] data = files.get(name);
+        if (data == null) throw new IOException(Lang.t("В обновлении нет ", "The title update has no ") + name);
+        write(new ByteArrayInputStream(data), target, data.length, hash);
+    }
+
+    static void prepare(Edition.Source source, File dest, File user, InputStream shaders, boolean dlc,
                         java.util.function.Consumer<String> progress) throws Exception {
+        Edition edition = source.edition;
         extract(source, dest);
-        for (int i = 0; i < GameFiles.names.length; ++i) {
-            String name = GameFiles.names[i];
+        for (int i = 0; i < edition.names.length; ++i) {
+            String name = edition.names[i];
             if (name.startsWith("update/")) continue;
             File target = new File(dest, name);
             if (name.startsWith("shaders/")) {
-                write(shaders, target, GameFiles.sizes[i], GameFiles.hashes[i]);
+                write(shaders, target, edition.sizes[i], edition.hashes[i]);
                 continue;
             }
-            File original = new File(source, "NFSPS/" + name.substring("game/".length()));
+            File original = new File(source.disc, name.substring("game/".length()));
             boolean exe = name.equals("game/default.xex");
-            long size = exe ? 4820992L : GameFiles.sizes[i];
+            long size = exe ? edition.exeSize : edition.sizes[i];
             if (!original.isFile() || original.length() != size)
-                throw new IOException("Проверь " + original.getName());
+                throw new IOException(Lang.t("Проверьте файл ", "Check the file ") + original.getName());
             if (!exe) {
                 // ReX uses dirent.d_type to identify directories. Link only leaf files.
                 Files.createDirectories(target.getParentFile().toPath());
@@ -75,27 +58,62 @@ final class DiscData {
                 if (!Files.isSymbolicLink(link)) Files.createSymbolicLink(link, path);
                 continue;
             }
-            progress.accept("Подготовка " + (i + 1) + "/" + GameFiles.names.length + "  " + original.getName());
+            progress.accept(Lang.t("Подготовка ", "Preparing ") + (i + 1) + "/" + edition.names.length + "  " + original.getName());
             try (InputStream input = new FileInputStream(original)) {
-                write(input, target, size,
-                    "3ef1301e781b19b4881fd29aff85ffcdccfdca30f81189994b30b0050183f7c4");
+                write(input, target, size, edition.exeHash);
             }
         }
         File pending = new File(dest, "pending");
         Files.createDirectories(pending.toPath());
-        File storage = new File(dest.getParentFile(), "user/0000000000000000/45410822");
-        for (String entry : GameFiles.dlc) {
+        File storage = new File(user, "0000000000000000/45410822");
+        switchDlc(storage, pending, dlc);
+        if (source.addons != null) for (String entry : GameFiles.dlc) {
             String[] fields = entry.split(":");
             String name = fields[0];
-            File input = new File(source, "45410822/00000002/" + name);
+            if (!dlc && vehiclePack(name)) continue;
+            File input = new File(source.addons, name);
             if (!input.isFile()) continue;
             if (new File(storage, "00000002/" + name).isDirectory()
                     && new File(storage, "Headers/00000002/" + name + ".header").length() > 0) continue;
-            progress.accept("Подготовка DLC " + name.substring(0, 6));
+            progress.accept(Lang.t("Подготовка DLC ", "Preparing DLC ") + name.substring(0, 6));
             try (InputStream stream = new FileInputStream(input)) {
                 write(stream, new File(pending, name), Long.parseLong(fields[1]), fields[2]);
             }
         }
+    }
+
+    // Only the seven vehicle unlocks. Removing the track/content update
+    // makes existing careers fail the game's version check.
+    static boolean vehiclePack(String id) {
+        switch (id.substring(0, 6)) {
+            case "1A802F": case "A085DF": case "A5DC2B": // sport, tuner, muscle
+            case "77DAC7": case "A475B1": // Booster Pack bundles
+            case "2BB939": case "7AD49F": // Veyron and McLaren F1
+                return true;
+            default: return false;
+        }
+    }
+
+    // ReX enumerates installed Marketplace content even if the source is absent.
+    // Move only indexed packages, never saves. A retry resumes an interrupted switch.
+    static void switchDlc(File storage, File pending, boolean enabled) throws IOException {
+        for (String entry : GameFiles.dlc) {
+            String name = entry.split(":")[0];
+            boolean mount = enabled || !vehiclePack(name);
+            toggle(new File(storage, "00000002/" + name), mount);
+            toggle(new File(storage, "Headers/00000002/" + name + ".header"), mount);
+            toggle(new File(pending, name), mount);
+        }
+    }
+
+    private static void toggle(File active, boolean enabled) throws IOException {
+        File dir = active.getParentFile();
+        File hidden = new File(new File(dir.getParentFile(), dir.getName() + "-disabled"), active.getName());
+        File from = enabled ? hidden : active, to = enabled ? active : hidden;
+        if (!from.exists()) return;
+        if (to.exists()) throw new IOException(Lang.t("Конфликт DLC: ", "DLC conflict: ") + active.getName());
+        Files.createDirectories(to.getParentFile().toPath());
+        Files.move(from.toPath(), to.toPath());
     }
 
     // The old importer generated only regular files in prepared/game.
@@ -128,11 +146,11 @@ final class DiscData {
                 byte[] buffer = new byte[262144];
                 for (long left = size; left > 0;) {
                     int n = in.read(buffer, 0, (int)Math.min(left, buffer.length));
-                    if (n < 0) throw new IOException("Неполный файл " + file.getName());
+                    if (n < 0) throw new IOException(Lang.t("Неполный файл ", "Incomplete file ") + file.getName());
                     out.write(buffer, 0, n);
                     left -= n;
                 }
-                if (in.read() != -1) throw new IOException("Лишние данные " + file.getName());
+                if (in.read() != -1) throw new IOException(Lang.t("Лишние данные ", "Extra data in ") + file.getName());
             }
             if (hash != null) require(tmp, hash);
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE,

@@ -6,8 +6,6 @@ import java.util.Map;
 
 /** Launcher choices and how they reach the game. Pure Java, no Android types. */
 final class Settings {
-    static final String TU = "NFSProStreetRussianTU2/Cache/TU_12K2212_0000020000000.00000000000GG";
-
     static final int[] SCENE = {50, 75, 100, 150};       // percent of 1280x720
     static final int[] OUTPUT = {0, 1080, 720};          // screen lines, 0 = native
     static final String[] UPSCALE = {"bilinear", "gsr", "fsr", "cas"};
@@ -49,21 +47,5 @@ final class Settings {
                 : volume.matches("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}|[0-9A-Fa-f]{16}|[0-9A-Fa-f-]{36}")
                         ? new File("/storage", volume) : null;
         return root == null ? null : rest.isEmpty() ? root : new File(root, rest);
-    }
-
-    /** The folder that holds NFSPS, looking next to what the user picked. */
-    static File locate(File picked) {
-        File[] places = {picked, new File(picked, "game"), new File(picked, "ProStreet/game"),
-                picked.getParentFile()};
-        for (File place : places)
-            if (place != null && new File(place, "NFSPS/default.xex").isFile()) return place;
-        return null;
-    }
-
-    /** Name of the first missing required file, or null when both are there. */
-    static String missing(File game) {
-        if (!new File(game, "NFSPS/default.xex").isFile()) return "NFSPS/default.xex";
-        if (!new File(game, TU).isFile()) return TU;
-        return null;
     }
 }

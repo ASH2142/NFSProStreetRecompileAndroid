@@ -20,23 +20,39 @@ final class Launcher extends LinearLayout {
     static final int FOLDER = 71, DRIVER = 72;
     private static final int ACCENT = 0xffd0fa47, DARK = 0xff0d1217, PANEL = 0xff1a222b,
             TEXT = 0xfff0f3f5, DIM = 0xff98a5b3, WARN = 0xffffb45e;
-    private static final String[] SECTIONS = {"Игра", "Графика", "Драйвер"};
+    private final String[] sections = {Lang.t("Игра", "Game"), Lang.t("Графика", "Graphics"),
+            Lang.t("Драйвер", "Driver"), Lang.t("Последняя ошибка", "Last error")};
 
     private final Activity owner;
     private final Runnable play;
     private final SharedPreferences prefs;
     private final LinearLayout page;
     private final ScrollView scroll;
-    private final Button[] tabs = new Button[SECTIONS.length];
+    private final Button[] tabs = new Button[sections.length];
     private final Button start;
     private int section;
     private String notice;
+    private Edition.Source source; // what the folder holds, looked up for every page
     private boolean pickAfterPermission;
 
-    Launcher(Activity owner, String notice, boolean driver, Runnable play) {
+    /** Rebuilds the screen in the other language. */
+    private final java.util.function.IntConsumer reopen;
+
+    private void language(String code) {
+        if (code.equals(Lang.now())) return;
+        prefs.edit().putString("lang", code).apply();
+        reopen.accept(section);
+    }
+
+    static void loadLanguage(Context c) {
+        Lang.set(prefs(c).getString("lang", null), Locale.getDefault());
+    }
+
+    Launcher(Activity owner, String notice, int section, Runnable play, java.util.function.IntConsumer reopen) {
         super(owner);
         this.owner = owner;
         this.play = play;
+        this.reopen = reopen;
         this.notice = notice;
         prefs = prefs(owner);
         setBackgroundColor(DARK);
@@ -46,12 +62,25 @@ final class Launcher extends LinearLayout {
         TextView title = text(menu, "PROSTREET", 22, TEXT);
         title.setTypeface(null, android.graphics.Typeface.BOLD_ITALIC);
         text(menu, version(), 12, DIM);
-        for (int i = 0; i < SECTIONS.length; ++i) {
+        for (int i = 0; i < sections.length; ++i) {
             final int n = i;
-            tabs[i] = button(menu, SECTIONS[i], () -> show(n));
+            tabs[i] = button(menu, sections[i], () -> show(n));
         }
         menu.addView(new Space(owner), new LayoutParams(1, 0, 1));
-        start = button(menu, "ИГРАТЬ", this::start);
+        LinearLayout languages = new LinearLayout(owner);
+        menu.addView(languages, new LayoutParams(-1, -2));
+        String[] names = {"Русский", "English"};
+        for (int i = 0; i < names.length; ++i) {
+            final String code = Lang.CHOICES[i];
+            Button b = button(languages, names[i], () -> language(code));
+            b.setTextSize(13);
+            b.setPadding(0, dp(6), 0, dp(6));
+            LayoutParams half = new LayoutParams(0, -2, 1);
+            if (i > 0) half.leftMargin = dp(6);
+            b.setLayoutParams(half);
+            paint(b, code.equals(Lang.now()));
+        }
+        start = button(menu, Lang.t("ИГРАТЬ", "PLAY"), this::start);
         paint(start, true);
         start.setTextSize(18);
 
@@ -62,7 +91,7 @@ final class Launcher extends LinearLayout {
         page = new LinearLayout(owner);
         page.setOrientation(VERTICAL);
         scroll.addView(page);
-        show(driver ? 2 : 0);
+        show(section);
         start.requestFocus();
     }
 
@@ -101,69 +130,104 @@ final class Launcher extends LinearLayout {
         }
         page.removeAllViews();
         if (notice != null) text(page, notice, 15, WARN);
-        if (n == 0) game(); else if (n == 1) graphics(); else drivers();
+        if (n == 0) game(); else if (n == 1) graphics(); else if (n == 2) drivers(); else lastError();
         scroll.scrollTo(0, 0);
     }
 
     void refresh() { show(section); }
 
+    private void lastError() {
+        String log = CrashLog.read();
+        heading(Lang.t("Последняя ошибка", "Last error"));
+        if (log.isEmpty()) {
+            text(page, Lang.t("Ошибок пока нет.", "No errors recorded."), 15, DIM);
+            return;
+        }
+        button(page, Lang.t("Скопировать отчёт", "Copy report"), () -> {
+            owner.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("last-error.log", log));
+            if (Build.VERSION.SDK_INT < 33)
+                Toast.makeText(owner, Lang.t("Отчёт скопирован", "Report copied"), Toast.LENGTH_SHORT).show();
+        });
+        TextView body = text(page, log, 14, TEXT);
+        body.setTypeface(android.graphics.Typeface.MONOSPACE);
+        body.setTextIsSelectable(true);
+    }
+
     private void game() {
         File folder = folder(owner);
-        String missing = folder == null ? "накопитель" : Settings.missing(folder);
-        heading("Папка игры");
-        text(page, folder == null ? "Накопитель недоступен" : folder.getAbsolutePath(), 14, TEXT);
-        if (missing == null) text(page, "✓ Игра и обновление найдены", 15, ACCENT);
-        else {
-            text(page, "Не найдено: " + missing, 15, WARN);
-            text(page, "В папке должны лежать NFSPS и NFSProStreetRussianTU2, по желанию 45410822 с DLC.", 13, DIM);
-            if (custom() && !allowed())
-                text(page, "У приложения нет доступа ко всем файлам, без него чужую папку не прочитать.", 13, WARN);
+        source = folder == null ? null : Edition.find(folder);
+        String problem = source == null ? Lang.t("Игра не найдена: в папке нет default.xex",
+                "Game not found: there is no default.xex in the folder") : source.problem();
+        heading(Lang.t("Папка игры", "Game folder"));
+        text(page, folder == null ? Lang.t("Накопитель недоступен", "Storage is not available") : folder.getAbsolutePath(), 14, TEXT);
+        if (problem == null) {
+            text(page, source.edition == Edition.US ? Lang.t("✓ Английская версия (США) и обновление найдены",
+                    "✓ English version (USA) and its update found")
+                    : Lang.t("✓ Русская версия и обновление найдены", "✓ Russian version and its update found"), 15, ACCENT);
+            text(page, Lang.t("Язык игры зависит от версии в папке. Сохранения у версий отдельные.",
+                    "The language of the game depends on the version in the folder. Each version has its own saves."), 13, DIM);
         }
-        button(page, "Выбрать папку", this::pickFolder);
-        if (custom()) button(page, "Вернуть обычную папку", () -> {
+        else {
+            text(page, problem, 15, WARN);
+            text(page, Lang.t("Укажите папку с копией игры: в ней default.xex, NFS, Movies и 45410822 с обновлением и DLC. Подходит и русская копия с папками NFSPS и NFSProStreetRussianTU2.",
+                    "Choose the folder with your copy of the game: default.xex, NFS, Movies, and 45410822 with the title update and DLC."), 13, DIM);
+            if (custom() && !allowed())
+                text(page, Lang.t("У приложения нет доступа ко всем файлам, без него эту папку не прочитать.", "The app has no access to all files and cannot read this folder without it."), 13, WARN);
+        }
+        CheckBox dlc = new CheckBox(owner);
+        dlc.setText(Lang.t("Бесплатные машины из DLC", "Free DLC cars"));
+        dlc.setTextColor(TEXT);
+        dlc.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        dlc.setChecked(prefs.getBoolean("dlc", true));
+        dlc.setOnCheckedChangeListener((view, enabled) -> prefs.edit().putBoolean("dlc", enabled).apply());
+        page.addView(dlc);
+        text(page, Lang.t("Карьера и трассы сохраняются. Без пакетов машин часть автомобилей может стать недоступна.",
+                "Keeps your career and tracks. Some cars may be unavailable without the car packs."), 13, DIM);
+        button(page, Lang.t("Выбрать папку", "Choose folder"), this::pickFolder);
+        if (custom()) button(page, Lang.t("Вернуть обычную папку", "Use the default folder"), () -> {
             prefs.edit().remove("folder").apply();
             notice = null;
             show(0);
         });
-        button(page, "Проверить ещё раз", () -> { notice = null; show(0); });
+        button(page, Lang.t("Проверить ещё раз", "Check again"), () -> { notice = null; show(0); });
     }
 
     private void graphics() {
         int scene = prefs.getInt("scene", 100);
-        heading("Разрешение игры");
+        heading(Lang.t("Разрешение игры", "Game resolution"));
         String[] names = new String[Settings.SCENE.length];
         for (int i = 0; i < names.length; ++i)
             names[i] = 1280 * Settings.SCENE[i] / 100 + "×" + 720 * Settings.SCENE[i] / 100;
         options(names, index(Settings.SCENE, scene), i -> prefs.edit().putInt("scene", Settings.SCENE[i]).apply());
-        text(page, "1280×720 — как на Xbox 360. Меньше — выше FPS, больше — чётче картинка и сильнее нагрев.", 13, DIM);
+        text(page, Lang.t("1280×720 — как на Xbox 360. Меньше — выше FPS, больше — чётче картинка и сильнее нагрев.", "1280×720 is what Xbox 360 uses. Lower gives more FPS, higher is sharper and makes the device hotter."), 13, DIM);
 
-        heading("Разрешение экрана");
+        heading(Lang.t("Разрешение экрана", "Screen resolution"));
         Point size = new Point();
         owner.getWindowManager().getDefaultDisplay().getRealSize(size);
         String[] screens = new String[Settings.OUTPUT.length];
         for (int i = 0; i < screens.length; ++i) {
             int[] out = Settings.output(Settings.OUTPUT[i], size.x, size.y);
-            screens[i] = Settings.OUTPUT[i] == 0 ? "Родное" : out == null ? null : out[0] + "×" + out[1];
+            screens[i] = Settings.OUTPUT[i] == 0 ? Lang.t("Родное", "Native") : out == null ? null : out[0] + "×" + out[1];
         }
         options(screens, index(Settings.OUTPUT, prefs.getInt("output", 0)),
                 i -> prefs.edit().putInt("output", Settings.OUTPUT[i]).apply());
 
-        heading("Увеличение до экрана");
-        options(new String[]{"Обычное", "GSR", "FSR", "CAS"},
+        heading(Lang.t("Увеличение до экрана", "Upscaling"));
+        options(new String[]{Lang.t("Обычное", "Simple"), "GSR", "FSR", "CAS"},
                 Math.max(0, Arrays.asList(Settings.UPSCALE).indexOf(prefs.getString("upscale", "bilinear"))),
                 i -> prefs.edit().putString("upscale", Settings.UPSCALE[i]).apply());
-        text(page, "GSR и FSR делают картинку резче, если игра рисует меньше экрана. CAS только добавляет резкость. FSR заметно нагружает GPU: если FPS упал, верните «Обычное».", 13, DIM);
+        text(page, Lang.t("GSR и FSR делают картинку резче, если игра рисует меньше экрана. CAS только добавляет резкость. FSR заметно нагружает GPU: если FPS упал, верните «Обычное».", "GSR and FSR make the picture sharper when the game renders below the screen resolution. CAS only sharpens. FSR loads the GPU noticeably: if FPS drops, go back to Simple."), 13, DIM);
     }
 
     private void drivers() {
         boolean adreno = new File("/dev/kgsl-3d0").exists();
         String soc = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : Build.HARDWARE;
-        String auto = Settings.driver(Settings.AUTO, soc, adreno).equals(Settings.TURNIP) ? "Turnip" : "системный";
-        heading("Драйвер Vulkan");
-        text(page, "Процессор: " + soc + (adreno ? ", Adreno" : ", не Adreno"), 14, TEXT);
+        String auto = Settings.driver(Settings.AUTO, soc, adreno).equals(Settings.TURNIP) ? "Turnip" : Lang.t("системный", "system");
+        heading(Lang.t("Драйвер Vulkan", "Vulkan driver"));
+        text(page, Lang.t("Процессор: ", "Processor: ") + soc + (adreno ? ", Adreno" : Lang.t(", не Adreno", ", not Adreno")), 14, TEXT);
         List<String> ids = new ArrayList<>(), names = new ArrayList<>();
-        ids.add(Settings.AUTO); names.add("Авто (" + auto + ")");
-        ids.add(Settings.SYSTEM); names.add("Системный");
+        ids.add(Settings.AUTO); names.add(Lang.t("Авто (", "Auto (") + auto + ")");
+        ids.add(Settings.SYSTEM); names.add(Lang.t("Системный", "System"));
         if (adreno) {
             ids.add(Settings.TURNIP); names.add("Turnip");
             for (Map.Entry<String, String> e : Drivers.list(drivers(owner)).entrySet()) {
@@ -176,16 +240,16 @@ final class Launcher extends LinearLayout {
             prefs.edit().putString("driver", ids.get(i)).apply();
             show(2);
         });
-        text(page, "Чёрный экран или вылет при запуске — попробуйте другой драйвер.", 13, DIM);
+        text(page, Lang.t("Чёрный экран или вылет при запуске — попробуйте другой драйвер.", "Black screen or a crash at the start? Try another driver."), 13, DIM);
         if (!adreno) {
-            text(page, "Turnip работает только на Adreno, поэтому здесь его нет.", 13, DIM);
+            text(page, Lang.t("Turnip работает только на Adreno, поэтому здесь его нет.", "Turnip works only on Adreno, so it is not offered here."), 13, DIM);
             return;
         }
-        button(page, "Добавить драйвер из .zip", () -> {
+        button(page, Lang.t("Добавить драйвер из .zip", "Add a driver from .zip"), () -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
             open(pick, DRIVER);
         });
-        if (now.startsWith("/")) button(page, "Удалить выбранный драйвер", () -> {
+        if (now.startsWith("/")) button(page, Lang.t("Удалить выбранный драйвер", "Remove the selected driver"), () -> {
             Drivers.remove(new File(now).getParentFile());
             prefs.edit().remove("driver").apply();
             show(2);
@@ -196,11 +260,12 @@ final class Launcher extends LinearLayout {
 
     private void start() {
         File folder = folder(owner);
-        String missing = folder == null ? "накопитель" : Settings.missing(folder);
-        if (missing != null) {
+        source = folder == null ? null : Edition.find(folder);
+        if (source == null || source.problem() != null) {
             notice = null;
             show(0);
-            Toast.makeText(owner, "Не найдено: " + new File(missing).getName(), Toast.LENGTH_LONG).show();
+            Toast.makeText(owner, source == null ? Lang.t("Игра не найдена", "Game not found") : source.problem(),
+                    Toast.LENGTH_LONG).show();
             return;
         }
         play.run();
@@ -219,7 +284,7 @@ final class Launcher extends LinearLayout {
             return;
         }
         pickAfterPermission = true;
-        Toast.makeText(owner, "Разрешите доступ ко всем файлам и вернитесь назад", Toast.LENGTH_LONG).show();
+        Toast.makeText(owner, Lang.t("Разрешите доступ ко всем файлам и вернитесь назад", "Allow access to all files, then go back"), Toast.LENGTH_LONG).show();
         if (Build.VERSION.SDK_INT < 30) {
             owner.requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, FOLDER);
             return;
@@ -238,7 +303,7 @@ final class Launcher extends LinearLayout {
         try {
             owner.startActivityForResult(intent, code);
         } catch (ActivityNotFoundException e) {
-            Toast.makeText(owner, "На устройстве нет подходящего приложения «Файлы»", Toast.LENGTH_LONG).show();
+            Toast.makeText(owner, Lang.t("На устройстве нет подходящего приложения «Файлы»", "This device has no suitable Files app"), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -257,15 +322,14 @@ final class Launcher extends LinearLayout {
             if ("com.android.externalstorage.documents".equals(uri.getAuthority()))
                 picked = Settings.fromTree(DocumentsContract.getTreeDocumentId(uri),
                         Environment.getExternalStorageDirectory());
-            if (picked == null) notice = "Эту папку нельзя открыть напрямую. Выберите её в памяти устройства или на SD-карте.";
+            if (picked == null) notice = Lang.t("Эту папку нельзя открыть напрямую. Выберите её в памяти устройства или на SD-карте.", "This folder cannot be opened directly. Choose one in the device storage or on an SD card.");
             else {
-                File game = Settings.locate(picked);
-                prefs.edit().putString("folder", (game == null ? picked : game).getAbsolutePath()).apply();
+                prefs.edit().putString("folder", picked.getAbsolutePath()).apply();
                 notice = null;
             }
             show(0);
         } else if (code == DRIVER) {
-            notice = "Добавляю драйвер…";
+            notice = Lang.t("Добавляю драйвер…", "Adding the driver…");
             show(2);
             new Thread(() -> {
                 String message = null;
@@ -275,7 +339,7 @@ final class Launcher extends LinearLayout {
                     prefs.edit().putString("driver", Drivers.list(drivers(owner)).get(name)).apply();
                 } catch (Exception e) {
                     android.util.Log.e("ProStreet", "Driver import failed", e);
-                    message = "Не получилось добавить драйвер: нужен .zip с meta.json и файлом .so.";
+                    message = Lang.t("Не получилось добавить драйвер: нужен .zip с meta.json и файлом .so.", "Could not add the driver: it must be a .zip with meta.json and a .so file.");
                 }
                 final String done = message;
                 post(() -> { notice = done; show(2); });
@@ -296,8 +360,8 @@ final class Launcher extends LinearLayout {
 
     private String version() {
         try {
-            return "RU TU2  ·  " + owner.getPackageManager().getPackageInfo(owner.getPackageName(), 0).versionName;
-        } catch (PackageManager.NameNotFoundException e) { return "RU TU2"; }
+            return "TU2  ·  " + owner.getPackageManager().getPackageInfo(owner.getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) { return "TU2"; }
     }
 
     private LinearLayout column(ViewGroup parent, LayoutParams size) {

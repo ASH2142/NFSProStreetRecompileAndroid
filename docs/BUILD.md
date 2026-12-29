@@ -51,7 +51,10 @@ bash src/android/build.sh
 
 ## 3. Шейдеры, ARM64 и APK
 
+Команды ниже собирают только русскую версию. В ветке 0.8.0 без `PS_ONLY_RU` сборка ожидает оба комплекта данных. Для двух изданий дополнительно нужны американская копия в `alternativeGame`, рабочая папка `private/23801945` с подготовленной TU2 0.0.2.11 и шейдерами. До `ru_module.sh` повторите генерацию, сборку ARM64 и линковку с `PS_EDITION=us` и выполните `python3 tools/ru_shaders.py us`. Для общей сборки снимите `PS_ONLY_RU` и верните `PS_EDITION=ru`.
+
 ```sh
+export PS_ONLY_RU=1 PS_EDITION=ru
 VAL="$UNITY_ANDROID/NDK/shader-tools/darwin-x86_64/spirv-val"
 python3 tools/prepare_probe.py private/711A72AA/shaders/nfsps_shaders.nfsp "$VAL" build/probe.bin
 python3 tools/ru_shaders.py

@@ -1,4 +1,5 @@
 """Reject unexpected APK entries and exported guest symbols before distribution."""
+import os
 import re
 import subprocess
 import sys
@@ -18,6 +19,8 @@ required = libs | notices | {"res/drawable/launcher.xml", "AndroidManifest.xml",
 integrated = sys.argv[2:] == ["--integrated"]
 if integrated:
     required |= {"assets/mobile.nfsp", "lib/arm64-v8a/libru_boot.so"}
+    if not os.environ.get("PS_ONLY_RU"):
+        required |= {"assets/mobile-us.nfsp", "lib/arm64-v8a/libus_boot.so"}
 with zipfile.ZipFile(sys.argv[1]) as apk, tempfile.TemporaryDirectory() as tmp:
     names = set(apk.namelist())
     extra = {n for n in names - required if not re.fullmatch(r"META-INF/(MANIFEST\.MF|[A-Z0-9_-]{1,8}\.(RSA|SF|EC|DSA))", n)}

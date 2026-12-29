@@ -1,9 +1,10 @@
 """Refuse to replace generated calls unless the mapping table is equivalent."""
 
 import re
+import sys
 from pathlib import Path
 
-g = Path("private/711A72AA/generated/ru")
+g = Path(sys.argv[1] if len(sys.argv) > 1 else "private/711A72AA/generated/ru")
 raw = (g / "nfspsru_register.cpp").read_text()
 init = (g / "nfspsru_init.cpp").read_text()
 calls = re.findall(r"SetFunction\((0x\w+), (\w+)\);", raw)
@@ -14,5 +15,5 @@ if (
     or len(calls) != raw.count("SetFunction(")
     or "{ 0, nullptr }" not in init
 ):
-    raise ValueError("RU registration and PPCFuncMappings differ")
+    raise ValueError("Registration and PPCFuncMappings differ")
 print("Verified registration order:", len(rows))
