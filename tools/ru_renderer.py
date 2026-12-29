@@ -125,9 +125,53 @@ inline void beforeCopy(VkImage from, VkImage to, const VkImageCopy &c) {
 """)
 
 
+# Internal resolution. The game always draws 1280-pitch targets; scale those
+# host images, their passes, resolves and the presented frame together.
+# Everything downstream of a resolve rectangle then works in host pixels.
+save("ru_scale.h", """#pragma once
+#include <algorithm>
+#include <cstdint>
+#include <rex/cvar.h>
+
+REXCVAR_DECLARE(int32_t, ru_resolution);
+
+namespace ru_scale {
+inline constexpr uint32_t kScene = 1280;
+// Multiples of 25 keep the 32-pixel resolve alignment exact.
+inline int32_t percent() {
+  static const int32_t value = std::clamp(REXCVAR_GET(ru_resolution), 50, 150) / 25 * 25;
+  return value;
+}
+inline bool active(uint32_t pitch) { return pitch == kScene && percent() != 100; }
+template <typename T>
+inline T at(uint32_t pitch, T v) {
+  return active(pitch) ? T(int64_t(v) * percent() / 100) : v;
+}
+inline float factor(uint32_t pitch) { return active(pitch) ? float(percent()) / 100.0f : 1.0f; }
+}  // namespace ru_scale
+""")
+
+
+# Without the renderer the game keeps running behind a black screen. Leave the
+# reason for the start screen (Boot.java) and stop instead.
+save("ru_refuse.h", """#pragma once
+#include <cstdio>
+#include <unistd.h>
+
+[[noreturn]] inline void ru_refuse(const char* reason) {
+  if (FILE* f = fopen("refused.txt", "w")) {
+    fputs(reason, f);
+    fclose(f);
+  }
+  fprintf(stderr, "RU driver refused: %s\\n", reason);
+  _exit(9);
+}
+""")
+
+
 def include_sync(text):
     first = re.search(r"^REXCVAR_D", text, re.M).start()
-    return text[:first] + '#include "ru_sync.h"\n#include "ru_clear.h"\n' + text[first:]
+    return text[:first] + '#include "ru_sync.h"\n#include "ru_clear.h"\n#include "ru_scale.h"\n#include "ru_refuse.h"\n' + text[first:]
 
 
 def sync_transfers(text, commands, expected):
@@ -286,6 +330,18 @@ s = once(s, "  bool BorrarProfundidadEnPase(VkCommandBuffer comandos,", """  boo
   }
 
   bool BorrarProfundidadEnPase(VkCommandBuffer comandos,""")
+s = once(s, """                       ? float(ancho) / float(pitch)
+                       : 1.0f;""", """                       ? float(ancho) / float(pitch)
+                       : ru_scale::factor(pitch);""")
+# Texel offsets and unnormalized fetches are in guest texels.
+s = once(s, "        ancho_host_out = resuelta->ancho;\n        alto_host_out = resuelta->alto;\n",
+         "        ancho_host_out = resuelta->ancho_guest ? resuelta->ancho_guest : resuelta->ancho;\n"
+         "        alto_host_out = resuelta->alto_guest ? resuelta->alto_guest : resuelta->alto;\n")
+s = once(s, "nombre);\n        return false;\n", "nombre);\n        ru_refuse(nombre);\n")
+s = once(s, """no se pudieron preparar los dibujos nativos");
+""", """no se pudieron preparar los dibujos nativos");
+    ru_refuse("draw resources");
+""")
 s = once(s, "  bool CrearDescriptores() {\n", """  bool CrearDescriptores() {
     ru_clear::clearNow = [this](const ru_clear::Owed& o) { return ClearOwed(o); };
 """)
@@ -510,4 +566,71 @@ patch_once("        if (!BorrarColorAreaUtil(*destino_render, color)) {", """   
         } else if (!BorrarColorAreaUtil(*destino_render, color)) {""")
 marker = "    if (!profundidad->admite_destino_de_copia && dibujos_) {"
 patch_once(marker, "    if (ru_clear::defer(*profundidad, VkClearValue{.depthStencil = valor})) return;\n" + marker)
+
+# Internal resolution (ru_scale.h).
+patch_once("""no se pudo preparar la presentacion de destinos");
+""", """no se pudo preparar la presentacion de destinos");
+    ru_refuse("render targets");
+""")
+patch_once("REXCVAR_DEFINE_BOOL(ru_wait_scene,", """REXCVAR_DEFINE_INT32(ru_resolution, 100, "GPU", "Internal resolution, percent of 1280x720 (50-150)");
+REXCVAR_DEFINE_BOOL(ru_wait_scene,""")
+patch_once("    if (!Crear(imagen, pitch, alto,\n",
+           "    if (!Crear(imagen, ru_scale::at(pitch, pitch), ru_scale::at(pitch, alto),\n")
+marker = "    uint32_t ancho_guest = 0, alto_guest = 0;\n"
+patch_once(marker, marker + """    if (ru_scale::active(pitch)) {
+      ancho_imagen = ru_scale::at(pitch, pitch);
+      alto_imagen = ru_scale::at(pitch, alto);
+    }
+""")
+scaled = """
+    const int32_t guest_x0 = x0, guest_y0 = y0;
+    x0 = ru_scale::at(pitch, x0);
+    y0 = ru_scale::at(pitch, y0);
+    x1 = ru_scale::at(pitch, x1);
+    y1 = ru_scale::at(pitch, y1);
+"""
+patch_once("""    int32_t x0, y0, x1, y1;
+    if (!Rectangulo(reg, pitch, x0, y0, x1, y1)) {
+      return false;
+    }
+""", """    int32_t x0, y0, x1, y1;
+    if (!Rectangulo(reg, pitch, x0, y0, x1, y1)) {
+      return false;
+    }
+""" + scaled)
+patch_once("""    if (!copiar_imagen_ || !Rectangulo(reg, pitch, x0, y0, x1, y1)) {
+      return;
+    }
+""", """    if (!copiar_imagen_ || !Rectangulo(reg, pitch, x0, y0, x1, y1)) {
+      return;
+    }
+""" + scaled)
+for axis in "xy":
+    old = f"const uint32_t base_{axis} = uint32_t({axis}0) & ~uint32_t(31);"
+    assert s.count(old) == 2
+    s = s.replace(old, f"const uint32_t base_{axis} = uint32_t(guest_{axis}0) & ~uint32_t(31);")
+    s, count = re.subn(rf"d{axis} = uint32_t\({axis}0\) - base_{axis};",
+                       f"d{axis} = ru_scale::at(pitch, uint32_t(guest_{axis}0) - base_{axis});", s)
+    assert count == 2, count
+marker = "resuelta = ObtenerResuelta(base & 0x1FFFFFFF, pitch_destino, alto_destino, formato_destino,"
+patch_once(marker, "resuelta = ObtenerResuelta(base & 0x1FFFFFFF, ru_scale::at(pitch, pitch_destino),\n"
+           "                                   ru_scale::at(pitch, alto_destino), formato_destino,")
+guest = """{
+          resuelta->imagen.ancho_guest = ru_scale::active(pitch) ? pitch_destino : 0;
+          resuelta->imagen.alto_guest = ru_scale::active(pitch) ? alto_destino : 0;
+"""
+marker = "          AnotarCopia(base & 0x1FFFFFFF, pitch_destino, alto_destino, dibujos_antes);\n"
+patch_once("{\n" + marker, guest + marker)
+patch_once("uint32_t ancho_resuelta = pitch_destino, alto_resuelta = alto_destino;",
+           "uint32_t ancho_resuelta = ru_scale::at(pitch, pitch_destino),\n"
+           "             alto_resuelta = ru_scale::at(pitch, alto_destino);")
+marker = "    AnotarCopia(base & 0x1FFFFFFF, ancho_resuelta, alto_resuelta, 0);\n"
+patch_once(marker, """    resuelta->imagen.ancho_guest = ru_scale::active(pitch) ? pitch_destino : 0;
+    resuelta->imagen.alto_guest = ru_scale::active(pitch) ? alto_destino : 0;
+""" + marker)
+patch_once("copia.extent.width == 1280 && copia.extent.height == 720 &&",
+           "copia.extent.width == ru_scale::at(1280, 1280u) &&\n"
+           "                      copia.extent.height == ru_scale::at(1280, 720u) &&")
+marker = "    nfsmw::reflejo_demanda::AnotarSwap();"
+patch_once(marker, "    alto = ru_scale::at(ancho, alto);\n    ancho = ru_scale::at(ancho, ancho);\n" + marker)
 save(name, s)

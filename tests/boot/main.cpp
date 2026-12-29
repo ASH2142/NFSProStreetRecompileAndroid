@@ -22,7 +22,9 @@
 
 #ifdef RU_APK
 #include "kgsl.h"
+#include "../../build/boot/ru_refuse.h"
 #include "tiling.h"
+REXCVAR_DECLARE(int32_t, ru_resolution);
 #include <android/log.h>
 #include <sys/system_properties.h>
 #include <cstring>
@@ -115,9 +117,13 @@ static int boot(bool a2dp = false) {
   // Debug-only tuning: each non-comment line is cvar=value. Kept in the
   // app's private files directory (files/debug.cfg), outside the APK and Git.
   // UBWC needs the ru_sync barriers. TU_DEBUG=gmem,noubwc in debug.cfg disables it.
-  std::string tu_debug = "gmem";
-  {
-    std::ifstream cfg(root / "debug.cfg");
+  // Turnip reports Vulkan 1.0 on Adreno 610 unless noconform is set. The features
+  // the renderer needs are there, verified on Lenovo TB128FU.
+  std::string tu_debug = "gmem,noconform";
+  // launcher.cfg comes from the start screen, debug.cfg may override it.
+  std::string driver = "auto";
+  for (const char *file : {"launcher.cfg", "debug.cfg"}) {
+    std::ifstream cfg(root / file);
     std::string line;
     while (std::getline(cfg, line)) {
       if (line.empty() || line[0] == '#')
@@ -127,6 +133,10 @@ static int boot(bool a2dp = false) {
         continue;
       const auto name = line.substr(0, sep);
       const auto value = line.substr(sep + 1);
+      if (name == "driver") {
+        driver = value;
+        continue;
+      }
       if (name == "TU_DEBUG") {
         tu_debug = value;
         fprintf(stderr, "RU TU_DEBUG=%s\n", value.c_str());
@@ -141,6 +151,10 @@ static int boot(bool a2dp = false) {
               ok ? "ok" : "unknown");
     }
   }
+  // Below 1280x720 a scene fits into one or two GMEM bins. Turnip then skips
+  // binning for it alone and the GPU writes to address 0 (A650, 640x360).
+  if (tu_debug == "gmem,noconform" && REXCVAR_GET(ru_resolution) < 100)
+    tu_debug += ",forcebin";
 #endif
   auto data = root;
 #ifdef RU_APK
@@ -152,22 +166,27 @@ static int boot(bool a2dp = false) {
 #ifdef RU_APK
   {
     auto dir = getenv("RU_LIB") ? std::string(getenv("RU_LIB")) : root.string();
-    rex::cvar::SetFlagByName("android_gpu_driver_dir", dir);
     rex::cvar::SetFlagByName("android_native_lib_dir", dir);
     // Bundled Turnip opens on SM8750 but fails enumeration on UBWC v5.
     // An empty driver name selects the Android Vulkan loader in ReX.
     char soc[PROP_VALUE_MAX] = {};
     __system_property_get("ro.soc.model", soc);
-    const bool system_driver = std::strcmp(soc, "SM8750") == 0;
-    rex::cvar::SetFlagByName("android_gpu_driver_name", system_driver ? "" : "libturnip.so");
+    // Turnip talks to Adreno through KGSL, other GPUs only have the system driver.
+    if (driver == "auto")
+      driver = access("/dev/kgsl-3d0", F_OK) || !std::strcmp(soc, "SM8750") ? "system" : "turnip";
+    const bool system_driver = driver == "system";
+    const std::filesystem::path custom = driver[0] == '/' ? driver : dir + "/libturnip.so";
+    rex::cvar::SetFlagByName("android_gpu_driver_dir", custom.parent_path().string() + "/");
+    rex::cvar::SetFlagByName("android_gpu_driver_name", system_driver ? "" : custom.filename().string());
+    fprintf(stderr, "RU driver %s SoC %s\n", driver.c_str(), soc);
     if (!system_driver) setenv("TU_DEBUG", tu_debug.c_str(), 1);
     __android_log_print(ANDROID_LOG_INFO, "ProStreet", "Vulkan SoC=%s driver=%s TU_DEBUG=%s", soc,
-                        system_driver ? "system" : "Turnip",
+                        system_driver ? "system" : custom.c_str(),
                         system_driver ? "-" : tu_debug.c_str());
     nfsmw::nativo::ActivarPorProStreet();
     config.graphics = nfsmw::nativo::CrearSistemaGrafico();
     if (!config.graphics || config.graphics->SetupPresentation(nullptr))
-      _exit(6);
+      ru_refuse("Vulkan");
     if (!system_driver) ru_kgsl::install();
   }
 #endif

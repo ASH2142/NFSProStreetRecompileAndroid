@@ -185,6 +185,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     // Same reading as NFSMW-Recompiled-Mobile: average over half a second.
     private final android.os.Handler clock = new android.os.Handler(android.os.Looper.getMainLooper());
     private long lastFrames, lastTime;
+    private boolean drawn;
 
     // What the race needs from the touch panel, and the values of its gauges.
     private native void hud(boolean touch, int[] out);
@@ -203,6 +204,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         @Override public void run() {
             if (started && touchPad != null) {
                 long count = frames(), now = System.nanoTime();
+                if (count > 60 && !drawn) drawn = marker().delete() || !marker().exists();
                 if (lastTime != 0) touchPad.speed(count - lastFrames, now - lastTime);
                 lastFrames = count;
                 lastTime = now;
@@ -219,6 +221,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         clock.removeCallbacks(watch);
         clock.post(watch);
         if (started) background(false);
+        if (launcher != null) launcher.resumed();
     }
 
     @Override protected void onPause() {
@@ -238,7 +241,38 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(5894);
-        checkData();
+        String refused = refusal();
+        // "play" and "duration" skip the start screen for automated runs.
+        if (refused != null) showLauncher("Этот драйвер не подходит, ему не хватает: " + refused
+                + ". Выберите другой.", true);
+        else if (!personal() || started || getIntent().getBooleanExtra("play", false)
+                || getIntent().getIntExtra("duration", 0) > 0) checkData();
+        else showLauncher(marker().exists()
+                ? "Прошлый запуск не дошёл до картинки. Если игра вылетает, смените драйвер." : null, marker().exists());
+    }
+
+    /** What the last driver lacked, written by ru_refuse.h. */
+    private String refusal() {
+        java.io.File file = new java.io.File(getFilesDir(), "refused.txt");
+        try {
+            return file.isFile() ? new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8") : null;
+        } catch (java.io.IOException e) { return null; }
+        finally { if (file.delete()) marker().delete(); }
+    }
+
+    private Launcher launcher;
+    private void showLauncher(String notice, boolean driver) {
+        launcher = new Launcher(this, notice, driver, () -> { launcher = null; checkData(); });
+        setContentView(launcher);
+    }
+
+    /** Exists from the start of the engine until its first frames. */
+    private java.io.File marker() { return new java.io.File(getFilesDir(), "starting"); }
+
+    @Override protected void onActivityResult(int code, int result, android.content.Intent data) {
+        super.onActivityResult(code, result, data);
+        if (launcher != null && result == RESULT_OK && data != null && data.getData() != null)
+            launcher.result(code, data.getData());
     }
 
     private boolean personal() {
@@ -273,11 +307,12 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     private String prepare(java.io.File external, android.widget.TextView status) {
         if (personal()) {
             if (external == null) return "Подключи накопитель.";
-            java.io.File disc = new java.io.File(external, "ProStreet/game");
+            java.io.File disc = Launcher.folder(this);
             try (java.io.InputStream shaders = getAssets().open("mobile.nfsp")) {
                 java.nio.file.Files.createDirectories(disc.toPath());
                 DiscData.prepare(disc, dataRoot, shaders,
                     message -> runOnUiThread(() -> status.setText(message)));
+                Launcher.writeConfig(this);
                 System.loadLibrary("ru_boot");
                 runOnUiThread(() -> status.setText("Проверка старых копий файлов…"));
                 long freed = DiscData.reclaim(getFilesDir(), dataRoot);
@@ -301,6 +336,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
     }
 
     private void showResult(String error, java.io.File external) {
+        if (error != null && personal()) { showLauncher(error, false); return; }
         if (error != null) {
             android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
             panel.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -313,9 +349,6 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
             info.setGravity(Gravity.CENTER);
             info.setText("PROSTREET   /   RU TU2\n\n" + error + "\n\nСкопируй папки game, update, shaders и modules в\n"
                     + (external == null ? "папку ProStreet" : dataRoot.getAbsolutePath()) + "\n");
-            if (personal()) info.setText("PROSTREET   /   RU TU2\n\n" + error
-                    + "\n\nСкопируй папку game с NFSPS и NFSProStreetRussianTU2 в\n"
-                    + (external == null ? "ProStreet" : new java.io.File(external, "ProStreet").getAbsolutePath()));
             panel.addView(info);
             android.widget.Button retry = new android.widget.Button(this);
             retry.setText("Проверить файлы");
@@ -332,7 +365,14 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
             org.libsdl.app.SDL.initialize();
         }
         org.libsdl.app.SDL.setContext(this);
-        SurfaceView view = new SurfaceView(this);
+        final int lines = personal() ? Launcher.prefs(this).getInt("output", 0) : 0;
+        SurfaceView view = new SurfaceView(this) {
+            @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+                super.onSizeChanged(w, h, oldW, oldH);
+                int[] size = Settings.output(lines, w, h);
+                if (size != null) getHolder().setFixedSize(size[0], size[1]);
+            }
+        };
         view.getHolder().addCallback(this);
         android.widget.FrameLayout layout = new android.widget.FrameLayout(this);
         layout.addView(view);
@@ -348,6 +388,7 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         surface(holder.getSurface());
         if (started) return;
         started = true;
+        try { marker().createNewFile(); } catch (java.io.IOException ignored) {}
         int seconds = getIntent().getIntExtra("duration", 0);
         // Select the playback profile before SDL opens its first stream.
         android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);

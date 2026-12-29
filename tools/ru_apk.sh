@@ -20,7 +20,7 @@ for so in ../mw-android/nativo/sdk/out/android-arm64/{librexruntime,libSDL3}.so;
   llvm-strip -o "$lib/$(basename "$so")" "$so"
 done
 cp ../frame/lib/arm64-v8a/{libturnip,libfile_redirect_hook,libgsl_alloc_hook,libhook_impl,libmain_hook}.so "$lib/"
-javac --release 11 -cp "$jar" -d classes "$src/Boot.java" "$src/TouchPad.java" "$src/TouchKeys.java" "$src/GameData.java" "$src/GameModule.java" "$src/DiscData.java" ../ru-index/GameFiles.java ../mw-android/nativo/sdk/thirdparty/sdl3/android-project/app/src/main/java/org/libsdl/app/*.java
+javac --release 11 -cp "$jar" -d classes "$src/Boot.java" "$src/TouchPad.java" "$src/TouchKeys.java" "$src/GameData.java" "$src/GameModule.java" "$src/DiscData.java" "$src/Settings.java" "$src/Drivers.java" "$src/Launcher.java" ../ru-index/GameFiles.java ../mw-android/nativo/sdk/thirdparty/sdl3/android-project/app/src/main/java/org/libsdl/app/*.java
 d8 --min-api 29 --lib "$jar" --output . classes/dev/ash/ruboot/*.class classes/org/libsdl/app/*.class
 aapt2 compile --dir "$src/res" -o icons.zip
 manifest="$src/AndroidManifest.xml"
@@ -67,7 +67,7 @@ apksigner verify signed.apk
 if [ "${1:-}" = --personal ]; then
   python3 ../../tools/ru_verify_apk.py signed.apk --integrated
   if [ -n "${RU_KEYSTORE:-}" ]; then
-    mv signed.apk ../ProStreet-RU-TU2-0.6.0-arm64.apk
+    mv signed.apk ../ProStreet-RU-TU2-0.7.0-arm64.apk
   else
     mv signed.apk ../../private/ProStreetPersonal.apk
   fi

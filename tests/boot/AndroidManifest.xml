@@ -1,7 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.ash.prostreet.launcher" android:versionCode="7" android:versionName="0.6.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.ash.prostreet.launcher" android:versionCode="8" android:versionName="0.7.0">
  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34"/>
  <uses-feature android:name="android.hardware.vulkan.version" android:version="0x00401000"/>
- <application android:icon="@drawable/launcher" android:extractNativeLibs="true" android:label="ProStreet Launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+ <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+ <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+ <application android:requestLegacyExternalStorage="true" android:icon="@drawable/launcher" android:extractNativeLibs="true" android:label="ProStreet Launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
   <activity android:name="dev.ash.ruboot.Boot" android:exported="true" android:screenOrientation="landscape" android:launchMode="singleTask">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>

@@ -9,28 +9,38 @@
 <p align="center">Android ARM64 · Russian version, TU2 · Gamepad and touch controls</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.6.0/ProStreet-RU-TU2-0.6.0-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.6.0 for Android ARM64 (87.4 MB)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.7.0/ProStreet-RU-TU2-0.7.0-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.7.0 for Android ARM64 (87.4 MB)"></a>
 </p>
 
 <p align="center">
   <a href="#installation">Installation</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.6.0/ProStreet-RU-TU2-0.6.0-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.6.0">Release page</a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.7.0/ProStreet-RU-TU2-0.7.0-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.7.0">Release page</a>
 </p>
 
 > The app runs only the Russian Xbox 360 version of the game (Media ID `711A72AA`), so the game and the app's own screens are in Russian. Other versions are not supported.
 
-## What's new in 0.6.0
+## What's new in 0.7.0
 
-- **New touch controls.** Only the buttons you need, and the panel switches between race and menus by itself.
-- **Nitrous on the throttle.** Keep your thumb on the pedal and slide it up onto the bottle.
-- **Its own speedometer.** Speed, gear, rpm and nitrous are shown above the pedals. Turbo boost is not shown.
-- **Minimap between the times list and the steering.** It is no longer hidden under the buttons and can be switched off.
-- **Drag races.** A gear shifter appears, and only the throttle and pause remain while you warm the tyres.
-
-Gamepads work as before: while you use one, the panel is hidden and the game's interface is left unchanged. Checked in a race on Retroid Pocket 5.
+- **Start screen.** Choose the game folder, the resolution and the GPU driver, then press **ИГРАТЬ** (Play). It works by touch and with a gamepad.
+- **Game resolution.** From 640×360 to 1920×1080, with 1280×720 as on Xbox 360 by default. Lower is faster, higher is sharper.
+- **Any folder.** The game can now live in any folder on the device. Android does not let you pick the storage root itself. SD cards are untested.
+- **Adreno 610 starts.** The game no longer shows a black screen there, but races run at only about 14 FPS (Lenovo TB128FU).
+- **Driver choice.** System Vulkan, the built-in Turnip or your own Turnip package.
+- **Other GPUs.** Devices without Adreno now use the system driver instead of Turnip, which cannot work there. **Mali is untested.**
+- **Checked on** Retroid Pocket 5 and Lenovo TB128FU. RMX6699 has not been rechecked with 0.7.0.
 
 **Known issue.** On Retroid Pocket 5 the GPU occasionally hangs. The console recovers by itself and you see a short stutter. If the picture ever freezes completely, restart the game.
+
+## Start screen
+
+| Section | What you can set |
+|---|---|
+| **Игра** (Game) | The game folder. Another folder needs access to all files, Android asks for it |
+| **Графика** (Graphics) | Game resolution, screen resolution, and GSR, FSR or CAS upscaling |
+| **Драйвер** (Driver) | Auto, system Vulkan, Turnip, or a driver from a .zip package (Adreno only) |
+
+Auto uses the system driver on Snapdragon 8 Elite (SM8750) and on GPUs other than Adreno, and Turnip everywhere else. If a driver lacks something the game needs, the app closes and says what is missing the next time you open it. The system driver of Retroid Pocket 5 is one of those, so keep Auto there.
 
 ## Touch controls
 
@@ -62,8 +72,19 @@ Pressing anything on a physical gamepad hides the panel, touching the screen bri
 |---|---|---|
 | Snapdragon 8 Elite (RMX6699) | about 57 FPS | — |
 | Retroid Pocket 5 | about 45 FPS | 48–50 FPS |
+| Adreno 610, 4 GB RAM (Lenovo TB128FU) | 10–16 FPS | — |
 
-Measured in version 0.5.0 in different races, so the figures are approximate.
+Measured in version 0.5.0 in different races, so the figures are approximate. Adreno 610 was measured in 0.7.0 on the starting grid. A lower game resolution hardly helps there.
+
+Game resolution on Retroid Pocket 5, version 0.7.0, the same scene in the Willow Springs paddock:
+
+| Resolution | FPS |
+|---|---|
+| 1280×720 | 48–50 |
+| 960×540, also with GSR | 60 |
+| 960×540 with FSR | 48–54 |
+
+At 640×360 a race also ran at 60 FPS, at 1920×1080 at 38–44 FPS.
 
 ## Retroid Pocket 5 screenshots
 
@@ -76,15 +97,15 @@ Measured in version 0.5.0 in different races, so the figures are approximate.
 
 ## Installation
 
-**Updating from release versions 0.3.0–0.5.0.** Install the APK over the current version. There is no need to uninstall the app or copy the `game` folder again.
+**Updating from release versions 0.3.0–0.6.0.** Install the APK over the current version. There is no need to uninstall the app or copy the `game` folder again.
 
 **First installation**
 
 You need Android 10 or newer, about 8 GB of free space and your own extracted Russian Xbox 360 copy of the game with Media ID `711A72AA` and title update TU2.
 
 1. Install the APK and open **ProStreet RU TU2** once.
-2. Copy the whole `game` folder to `Android/data/dev.ash.prostreet.personal/files/ProStreet/` in the device's internal storage.
-3. Return to the app and tap **Проверить файлы** (Check files). The app applies TU2 and installs supported DLC by itself.
+2. Copy the whole `game` folder to `Android/data/dev.ash.prostreet.personal/files/ProStreet/` in the device's internal storage, or to any other folder and pick it with **Выбрать папку** (Choose folder).
+3. Return to the app and tap **ИГРАТЬ** (Play). The app applies TU2 and installs supported DLC by itself.
 
 **Keep the `game` folder on the device.** The game reads its files directly from it.
 
@@ -119,8 +140,6 @@ adb push game /sdcard/Android/data/dev.ash.prostreet.personal/files/ProStreet/
 ```
 
 </details>
-
-On Snapdragon 8 Elite (SM8750) the app picks the system Vulkan driver automatically. Other devices, including Retroid Pocket 5, use Turnip.
 
 ## Credits
 
