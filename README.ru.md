@@ -1,26 +1,24 @@
 <p align="center">
-  <img src="docs/media/icon.svg" width="112" alt="Иконка ProStreet RU TU2">
+  <img src="docs/media/icon.svg" width="112" alt="Иконка NFS ProStreet">
 </p>
 
 <h1 align="center">Need for Speed: ProStreet</h1>
 
 <p align="center"><a href="README.md">English</a> · <b>Русский</b></p>
 
-<p align="center">Android ARM64 · Русская версия TU2 · Геймпад и сенсорное управление</p>
+<p align="center">Android ARM64 · RU и US · TU2 · Геймпад и сенсорное управление</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.7.0/ProStreet-RU-TU2-0.7.0-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.7.0 для Android ARM64 (87,4 МБ)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.0/ProStreet-0.8.0-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.8.0 для Android ARM64 (145,2 МБ)"></a>
 </p>
 
 <p align="center">
   <a href="#установка">Установка</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.7.0/ProStreet-RU-TU2-0.7.0-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.7.0">Страница релиза</a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.0/ProStreet-0.8.0-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.8.0">Страница релиза</a>
 </p>
 
-## 0.8.0 в разработке
-
-Кнопка выше скачивает **0.7.0**. Следующие изменения уже есть в исходниках.
+## Что нового в 0.8.0
 
 - **Два издания.** Лаунчер распознаёт русскую и американскую версии Xbox 360 по `default.xex` и подбирает TU2. Для американской копии выберите папку с `default.xex`, `NFS`, `Movies` и `45410822`. Обновление должно лежать в `45410822/000B0000`. У каждого издания свои сохранения.
 - **Язык лаунчера** можно переключить между русским и английским. Язык самой игры зависит от издания.
@@ -111,9 +109,9 @@
 
 **Первая установка**
 
-Понадобятся Android 10 или новее, около 8 ГБ свободного места и своя распакованная русская копия игры для Xbox 360 с Media ID `711A72AA` и обновлением TU2.
+Понадобятся Android 10 или новее, около 8 ГБ свободного места и своя распакованная копия Xbox 360 с соответствующим TU2 — RU `711A72AA` или US `23801945`.
 
-1. Установите APK и один раз откройте **ProStreet RU TU2**.
+1. Установите APK и один раз откройте **NFS ProStreet**.
 2. Скопируйте папку `game` целиком в `Android/data/dev.ash.prostreet.personal/files/ProStreet/` во внутренней памяти устройства или в любую другую папку и укажите её кнопкой **Выбрать папку**.
 3. Вернитесь в приложение и нажмите **ИГРАТЬ**. Приложение само применит TU2 и установит поддерживаемые DLC.
 
@@ -121,7 +119,29 @@
 
 ### Содержимое папки game
 
-Используйте оригинальный `default.xex` с диска без заранее применённого TU2. Папка `45410822` с DLC необязательна.
+Используйте оригинальный `default.xex` с диска без заранее применённого TU2. Для RU папка `45410822` с DLC необязательна.
+
+#### US · 23801945
+
+Для игры на английском нужна распакованная американская версия **Need for Speed: ProStreet для Xbox 360 (USA)**. Проверьте **Media ID `23801945`** и Title ID `45410822`. Одного совпадения языка или Title ID недостаточно. Оставьте оригинальный `default.xex` без патчей и положите совместимый **TU2** в `45410822/000B0000/tu0000000B_00000000`. Приложение применит обновление само.
+
+SHA-256 файлов, проверенных на Retroid Pocket 5
+
+- `default.xex` — `4f8b623a2a1ed06555b57da4e70411574ac962bce4b81bb100629ecc518275c2`
+- `tu0000000B_00000000` — `3d1814a2985b8c4fee2a67abed92f41704b4ebf2ca04f3f65c7d56d48f11868e`
+
+
+```text
+game/
+├── default.xex
+├── NFS/
+├── Movies/
+└── 45410822/
+    └── 000B0000/
+        └── tu0000000B_00000000
+```
+
+#### RU · 711A72AA
 
 ```text
 ProStreet/
@@ -137,7 +157,7 @@ ProStreet/
         └── 00000002/
 ```
 
-Если приложение не находит игру, проверьте путь `ProStreet/game/NFSPS/default.xex`. Частая ошибка — лишняя папка `game/game`.
+Если приложение не находит русскую версию, проверьте путь `ProStreet/game/NFSPS/default.xex`. Частая ошибка — лишняя папка `game/game`.
 
 <details>
 <summary>Если нет доступа к Android/data, скопируйте игру через ADB</summary>

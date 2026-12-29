@@ -1,28 +1,24 @@
 <p align="center">
-  <img src="docs/media/icon.svg" width="112" alt="ProStreet RU TU2 icon">
+  <img src="docs/media/icon.svg" width="112" alt="NFS ProStreet icon">
 </p>
 
 <h1 align="center">Need for Speed: ProStreet</h1>
 
 <p align="center"><b>English</b> · <a href="README.ru.md">Русский</a></p>
 
-<p align="center">Android ARM64 · Russian version, TU2 · Gamepad and touch controls</p>
+<p align="center">Android ARM64 · RU and US · TU2 · Gamepad and touch controls</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.7.0/ProStreet-RU-TU2-0.7.0-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.7.0 for Android ARM64 (87.4 MB)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.0/ProStreet-0.8.0-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.8.0 for Android ARM64 (145.2 MB)"></a>
 </p>
 
 <p align="center">
   <a href="#installation">Installation</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.7.0/ProStreet-RU-TU2-0.7.0-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.7.0">Release page</a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.0/ProStreet-0.8.0-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.8.0">Release page</a>
 </p>
 
-> The app runs only the Russian Xbox 360 version of the game (Media ID `711A72AA`), so the game and the app's own screens are in Russian. Other versions are not supported.
-
-## 0.8.0 in development
-
-The download button above still installs **0.7.0**. The source branch includes these changes.
+## What's new in 0.8.0
 
 - **Two editions.** The launcher identifies Russian and US Xbox 360 copies from `default.xex` and selects the matching TU2. For the US edition, select the folder containing `default.xex`, `NFS`, `Movies` and `45410822`. Place the update in `45410822/000B0000`. Each edition has separate saves.
 - **Launcher language.** Switch between English and Russian independently of the game edition.
@@ -113,9 +109,9 @@ At 640×360 a race also ran at 60 FPS, at 1920×1080 at 38–44 FPS.
 
 **First installation**
 
-You need Android 10 or newer, about 8 GB of free space and your own extracted Russian Xbox 360 copy of the game with Media ID `711A72AA` and title update TU2.
+You need Android 10 or newer, about 8 GB of free space and your own extracted Xbox 360 copy with matching TU2 — RU `711A72AA` or US `23801945`.
 
-1. Install the APK and open **ProStreet RU TU2** once.
+1. Install the APK and open **NFS ProStreet** once.
 2. Copy the whole `game` folder to `Android/data/dev.ash.prostreet.personal/files/ProStreet/` in the device's internal storage, or to any other folder and pick it with **Выбрать папку** (Choose folder).
 3. Return to the app and tap **ИГРАТЬ** (Play). The app applies TU2 and installs supported DLC by itself.
 
@@ -123,7 +119,29 @@ You need Android 10 or newer, about 8 GB of free space and your own extracted Ru
 
 ### Contents of the game folder
 
-Use the original `default.xex` from the disc, without TU2 applied beforehand. The `45410822` folder with DLC is optional.
+Use the original `default.xex` from the disc, without TU2 applied beforehand. For RU, the `45410822` folder with DLC is optional.
+
+#### US · 23801945
+
+For English gameplay, use an extracted **Need for Speed: ProStreet Xbox 360 (USA)** disc with **Media ID `23801945`** and Title ID `45410822`. Language or Title ID alone cannot identify the supported disc. Keep the original, unpatched `default.xex` and put the matching **TU2** at `45410822/000B0000/tu0000000B_00000000`. The app applies the update automatically.
+
+SHA-256 of the files tested on Retroid Pocket 5
+
+- `default.xex` — `4f8b623a2a1ed06555b57da4e70411574ac962bce4b81bb100629ecc518275c2`
+- `tu0000000B_00000000` — `3d1814a2985b8c4fee2a67abed92f41704b4ebf2ca04f3f65c7d56d48f11868e`
+
+
+```text
+game/
+├── default.xex
+├── NFS/
+├── Movies/
+└── 45410822/
+    └── 000B0000/
+        └── tu0000000B_00000000
+```
+
+#### RU · 711A72AA
 
 ```text
 ProStreet/
@@ -139,7 +157,7 @@ ProStreet/
         └── 00000002/
 ```
 
-If the app cannot find the game, check the path `ProStreet/game/NFSPS/default.xex`. A common mistake is an extra `game/game` folder.
+If the app cannot find the Russian edition, check the path `ProStreet/game/NFSPS/default.xex`. A common mistake is an extra `game/game` folder.
 
 <details>
 <summary>If Android/data is not accessible, copy the game with ADB</summary>
