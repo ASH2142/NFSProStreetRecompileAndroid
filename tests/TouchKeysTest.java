@@ -39,6 +39,21 @@ public class TouchKeysTest {
             check(k.update(1010) && k.mask == A);
             check(!k.update(1100) && k.mask == 0);
 
+            // Menu triggers use the same analog channels as the pedals.
+            k.down(3,k.x(Item.KEY_LT),k.y(Item.KEY_LT),1200);
+            k.update(1201);
+            check(k.mask == LT);
+            k.down(7,k.x(Item.KEY_RT),k.y(Item.KEY_RT),1210);
+            k.update(1220);
+            check(k.mask == (LT | RT));
+            k.up(3);
+            k.update(1400);
+            check(k.mask == RT);
+            k.setRace(RACE);
+            k.update(1401);
+            check(k.mask == 0 && !k.shown(Item.KEY_LT) && !k.shown(Item.KEY_RT));
+            k.up(7);
+
             // Race: steering ramps to full lock and back, with the throttle held.
             k.setRace(RACE|NITROUS|KMH);
             float gx = k.x(Item.GAS), gy = k.y(Item.GAS);

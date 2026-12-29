@@ -14,7 +14,7 @@ final class TouchKeys {
 
     enum Item {
         GEAR, PAUSE, VIEW, RESET, LOOK, HANDBRAKE, BRAKE, GAS, SHIFT, STEER,
-        PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, KEY_A, KEY_B, KEY_X, KEY_Y, KEY_LB, KEY_RB, KEY_START
+        PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, KEY_A, KEY_B, KEY_X, KEY_Y, KEY_LB, KEY_RB, KEY_LT, KEY_RT, KEY_START
     }
     static final Item[] ITEMS = Item.values();
 
@@ -50,7 +50,7 @@ final class TouchKeys {
             case STEER: return 41.3f;
             case PAD_LEFT: return 13;
             case PAD_RIGHT: return 37;
-            case PAD_UP: case PAD_DOWN: case KEY_LB: return 25;
+            case PAD_UP: case PAD_DOWN: case KEY_LB: case KEY_LT: return 25;
             case KEY_X: return span - 37;
             case KEY_B: return span - 13;
             default: return span - 25;
@@ -71,6 +71,7 @@ final class TouchKeys {
             case STEER: return 84.9f;
             case PAD_UP: case KEY_Y: return 64;
             case PAD_DOWN: case KEY_A: return 88;
+            case KEY_LT: case KEY_RT: return 34;
             case KEY_LB: case KEY_RB: return 47;
             case KEY_START: return 7.3f;
             default: return 76;
@@ -85,7 +86,7 @@ final class TouchKeys {
             case GAS: return 14.8f;
             case SHIFT: return 15.1f;
             case STEER: return 2 * STEER_W + STEER_GAP;
-            case KEY_LB: case KEY_RB: return 15;
+            case KEY_LT: case KEY_RT: case KEY_LB: case KEY_RB: return 15;
             case KEY_START: return 18;
             default: return 11.4f;
         }
@@ -97,7 +98,7 @@ final class TouchKeys {
             case GAS: return 29;
             case SHIFT: return 29.2f;
             case STEER: return 17.9f;
-            case KEY_LB: case KEY_RB: case KEY_START: return 8.5f;
+            case KEY_LT: case KEY_RT: case KEY_LB: case KEY_RB: case KEY_START: return 8.5f;
             default: return width(i);
         }
     }
@@ -148,8 +149,8 @@ final class TouchKeys {
             case RESET: return BACK;
             case LOOK: case KEY_Y: return Y;
             case HANDBRAKE: case KEY_A: return A;
-            case BRAKE: return LT;
-            case GAS: return RT;
+            case KEY_LT: case BRAKE: return LT;
+            case KEY_RT: case GAS: return RT;
             case SHIFT: return py < y(Item.SHIFT) ? SHIFT_UP : SHIFT_DOWN;
             case PAD_UP: return UP;
             case PAD_DOWN: return DOWN;

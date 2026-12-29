@@ -255,6 +255,8 @@ final class TouchPad extends View {
             case KEY_B: fill(0xff6259, 255); text(c,"B",5); break;
             case KEY_X: fill(0x5cabff, 255); text(c,"X",5); break;
             case KEY_Y: fill(0xffd23f, 255); text(c,"Y",5); break;
+            case KEY_LT: fill(WHITE, 255); text(c,"LT",3.4f); break;
+            case KEY_RT: fill(WHITE, 255); text(c,"RT",3.4f); break;
             case KEY_LB: fill(WHITE, 255); text(c,"LB",3.4f); break;
             case KEY_RB: fill(WHITE, 255); text(c,"RB",3.4f); break;
             case KEY_START: fill(WHITE, 255); text(c,"START",3.2f); break;
@@ -270,8 +272,8 @@ final class TouchPad extends View {
             case LOOK: case KEY_Y: return (keys.mask & TouchKeys.Y) != 0;
             case HANDBRAKE: case KEY_A: return (keys.mask & A) != 0;
             case KEY_B: return (keys.mask & B) != 0;
-            case BRAKE: return (keys.mask & LT) != 0;
-            case GAS: return (keys.mask & RT) != 0;
+            case KEY_LT: case BRAKE: return (keys.mask & LT) != 0;
+            case KEY_RT: case GAS: return (keys.mask & RT) != 0;
             case SHIFT: return (keys.mask & (SHIFT_UP|SHIFT_DOWN)) != 0;
             case PAD_UP: return (keys.mask & UP) != 0;
             case PAD_DOWN: return (keys.mask & DOWN) != 0;

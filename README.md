@@ -9,14 +9,18 @@
 <p align="center">Android ARM64 · RU and US · TU2 · Gamepad and touch controls</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.0/ProStreet-0.8.0-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.8.0 for Android ARM64 (145.2 MB)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.1/ProStreet-0.8.1-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.8.1 for Android ARM64 (145.2 MB)"></a>
 </p>
 
 <p align="center">
   <a href="#installation">Installation</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.0/ProStreet-0.8.0-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.8.0">Release page</a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.1/ProStreet-0.8.1-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.8.1">Release page</a>
 </p>
+
+## What's new in 0.8.1
+
+Touch **LT and RT** above LB and RB to switch between sections in the garage and body customization menus. The racing pedal layout is unchanged.
 
 ## What's new in 0.8.0
 
@@ -61,7 +65,7 @@ Auto uses the system driver on Snapdragon 8 Elite (SM8750) and on GPUs other tha
 | Mirror at the bottom | Look back |
 | Left column, top to bottom | Settings, pause, camera, reset to track |
 
-Menus show a direction pad, A, B, X, Y, LB, RB and START.
+Menus show a direction pad, A, B, X, Y, LT, RT, LB, RB and START.
 
 The **gear icon** opens the settings: steering type (Руль), button visibility of 50, 75 or 100% (Видимость), FPS counter (FPS) and minimap (Карта). The minimap can only be switched during a race.
 

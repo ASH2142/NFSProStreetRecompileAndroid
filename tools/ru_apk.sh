@@ -73,7 +73,7 @@ apksigner verify signed.apk
 if [ "${1:-}" = --personal ]; then
   python3 ../../tools/ru_verify_apk.py signed.apk --integrated
   if [ -n "${RU_KEYSTORE:-}" ]; then
-    mv signed.apk ../ProStreet-0.8.0-arm64.apk
+    mv signed.apk ../ProStreet-0.8.1-arm64.apk
   else
     mv signed.apk ../../private/ProStreetPersonal.apk
   fi

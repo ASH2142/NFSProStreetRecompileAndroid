@@ -9,14 +9,18 @@
 <p align="center">Android ARM64 · RU и US · TU2 · Геймпад и сенсорное управление</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.0/ProStreet-0.8.0-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.8.0 для Android ARM64 (145,2 МБ)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.1/ProStreet-0.8.1-arm64.apk"><img src="docs/media/download.svg" width="420" alt="Скачать APK 0.8.1 для Android ARM64 (145,2 МБ)"></a>
 </p>
 
 <p align="center">
   <a href="#установка">Установка</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.0/ProStreet-0.8.0-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.8.0">Страница релиза</a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.1/ProStreet-0.8.1-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.8.1">Страница релиза</a>
 </p>
+
+## Что нового в 0.8.1
+
+В меню появились сенсорные курки **LT и RT** над LB и RB. Используйте их для переключения разделов в гараже и при настройке кузова. В гонке расположение педалей не изменилось.
 
 ## Что нового в 0.8.0
 
@@ -61,7 +65,7 @@
 | Зеркало внизу | Вид назад |
 | Слева сверху вниз | Настройки, пауза, камера, возврат на трассу |
 
-В меню на экране крестовина, A, B, X, Y, LB, RB и START.
+В меню на экране крестовина, A, B, X, Y, LT, RT, LB, RB и START.
 
 **Шестерёнка** открывает настройки: тип руля, видимость кнопок (50, 75 или 100%), счётчик FPS и миникарта. Карту можно переключить только во время гонки.
 
