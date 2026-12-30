@@ -1,5 +1,11 @@
 package dev.ash.ruboot;
 
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLSurface;
+import android.opengl.GLES20;
 import android.Manifest;
 import android.app.Activity;
 import android.content.*;
@@ -62,11 +68,16 @@ final class Launcher extends LinearLayout {
         TextView title = text(menu, "PROSTREET", 22, TEXT);
         title.setTypeface(null, android.graphics.Typeface.BOLD_ITALIC);
         text(menu, version(), 12, DIM);
+        // On low screens the sections scroll, so that Play is always in reach.
+        ScrollView sectionScroll = new ScrollView(owner);
+        menu.addView(sectionScroll, new LayoutParams(-1, 0, 1));
+        LinearLayout list = new LinearLayout(owner);
+        list.setOrientation(VERTICAL);
+        sectionScroll.addView(list);
         for (int i = 0; i < sections.length; ++i) {
             final int n = i;
-            tabs[i] = button(menu, sections[i], () -> show(n));
+            tabs[i] = button(list, sections[i], () -> show(n));
         }
-        menu.addView(new Space(owner), new LayoutParams(1, 0, 1));
         LinearLayout languages = new LinearLayout(owner);
         menu.addView(languages, new LayoutParams(-1, -2));
         String[] names = {"Русский", "English"};
@@ -116,7 +127,7 @@ final class Launcher extends LinearLayout {
 
     static void writeConfig(Context c) throws IOException {
         SharedPreferences p = prefs(c);
-        String text = Settings.config(p.getInt("scene", 100), p.getString("upscale", "bilinear"), driver(c));
+        String text = Settings.config(p.getInt("scene", 100), p.getString("upscale", "bilinear"), driver(c), p.getBoolean("weak", false));
         Files.write(new File(c.getFilesDir(), "launcher.cfg").toPath(), text.getBytes("UTF-8"));
     }
 
@@ -201,6 +212,16 @@ final class Launcher extends LinearLayout {
         options(names, index(Settings.SCENE, scene), i -> prefs.edit().putInt("scene", Settings.SCENE[i]).apply());
         text(page, Lang.t("1280×720 — как на Xbox 360. Меньше — выше FPS, больше — чётче картинка и сильнее нагрев.", "1280×720 is what Xbox 360 uses. Lower gives more FPS, higher is sharper and makes the device hotter."), 13, DIM);
 
+        CheckBox weak = new CheckBox(owner);
+        weak.setText(Lang.t("Слабое устройство", "Slow device"));
+        weak.setTextColor(TEXT);
+        weak.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        weak.setChecked(prefs.getBoolean("weak", false));
+        weak.setOnCheckedChangeListener((view, enabled) -> prefs.edit().putBoolean("weak", enabled).apply());
+        page.addView(weak);
+        text(page, Lang.t("Поднимает FPS за счёт картинки: проще отражения и свечение, меньше мелких объектов вдали. Лучше всего вместе с 640×360.",
+                "More FPS for a simpler picture: simpler reflections and glow, fewer small objects in the distance. Works best with 640×360."), 13, DIM);
+
         heading(Lang.t("Разрешение экрана", "Screen resolution"));
         Point size = new Point();
         owner.getWindowManager().getDefaultDisplay().getRealSize(size);
@@ -219,21 +240,41 @@ final class Launcher extends LinearLayout {
         text(page, Lang.t("GSR и FSR делают картинку резче, если игра рисует меньше экрана. CAS только добавляет резкость. FSR заметно нагружает GPU: если FPS упал, верните «Обычное».", "GSR and FSR make the picture sharper when the game renders below the screen resolution. CAS only sharpens. FSR loads the GPU noticeably: if FPS drops, go back to Simple."), 13, DIM);
     }
 
+    /** GPU name from the system OpenGL ES driver, empty if it cannot be read. */
+    private static String gpu() {
+        EGLDisplay d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+        int[] v = new int[2];
+        if (!EGL14.eglInitialize(d, v, 0, v, 1)) return "";
+        EGLConfig[] c = new EGLConfig[1];
+        EGL14.eglChooseConfig(d, new int[] {EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE}, 0, c, 0, 1, v, 0);
+        if (v[0] < 1) return "";
+        EGLContext x = EGL14.eglCreateContext(d, c[0], EGL14.EGL_NO_CONTEXT, new int[] {EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+        EGLSurface s = EGL14.eglCreatePbufferSurface(d, c[0], new int[] {EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE}, 0);
+        String name = EGL14.eglMakeCurrent(d, s, s, x) ? GLES20.glGetString(GLES20.GL_RENDERER) : null;
+        EGL14.eglMakeCurrent(d, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+        EGL14.eglDestroySurface(d, s);
+        EGL14.eglDestroyContext(d, x);
+        return name == null ? "" : name;
+    }
+
     private void drivers() {
         boolean adreno = new File("/dev/kgsl-3d0").exists();
         String soc = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : Build.HARDWARE;
         String auto = Settings.driver(Settings.AUTO, soc, adreno).equals(Settings.TURNIP) ? "Turnip" : Lang.t("системный", "system");
         heading(Lang.t("Драйвер Vulkan", "Vulkan driver"));
-        text(page, Lang.t("Процессор: ", "Processor: ") + soc + (adreno ? ", Adreno" : Lang.t(", не Adreno", ", not Adreno")), 14, TEXT);
+        String gpu = adreno ? "Adreno" : gpu();
+        text(page, Lang.t("Процессор: ", "Processor: ") + soc + (gpu.isEmpty() ? "" : ", " + gpu), 14, TEXT);
         List<String> ids = new ArrayList<>(), names = new ArrayList<>();
-        ids.add(Settings.AUTO); names.add(Lang.t("Авто (", "Auto (") + auto + ")");
+        if (adreno) {
+            ids.add(Settings.AUTO); names.add(Lang.t("Авто (", "Auto (") + auto + ")");
+        }
         ids.add(Settings.SYSTEM); names.add(Lang.t("Системный", "System"));
         if (adreno) {
             ids.add(Settings.TURNIP); names.add("Turnip");
-            for (Map.Entry<String, String> e : Drivers.list(drivers(owner)).entrySet()) {
-                ids.add(e.getValue());
-                names.add(e.getKey());
-            }
+        }
+        for (Map.Entry<String, String> e : Drivers.list(drivers(owner)).entrySet()) {
+            ids.add(e.getValue());
+            names.add(e.getKey());
         }
         String now = driver(owner);
         options(names.toArray(new String[0]), Math.max(0, ids.indexOf(now)), i -> {
@@ -241,10 +282,8 @@ final class Launcher extends LinearLayout {
             show(2);
         });
         text(page, Lang.t("Чёрный экран или вылет при запуске — попробуйте другой драйвер.", "Black screen or a crash at the start? Try another driver."), 13, DIM);
-        if (!adreno) {
-            text(page, Lang.t("Turnip работает только на Adreno, поэтому здесь его нет.", "Turnip works only on Adreno, so it is not offered here."), 13, DIM);
-            return;
-        }
+        if (!adreno) text(page, Lang.t("Turnip работает только на Adreno. Для Mali есть экспериментальные драйверы PanVK, их можно добавить из .zip. На Mali-G57 игра с ними шла медленнее, чем с системным.",
+                "Turnip only works on Adreno. For Mali there are experimental PanVK drivers, which can be added from a .zip. On Mali-G57 the game ran slower with them than with the system driver."), 13, DIM);
         button(page, Lang.t("Добавить драйвер из .zip", "Add a driver from .zip"), () -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
             open(pick, DRIVER);
@@ -337,6 +376,9 @@ final class Launcher extends LinearLayout {
                     if (in == null) throw new IOException("нет файла");
                     String name = Drivers.add(drivers(owner), in);
                     prefs.edit().putString("driver", Drivers.list(drivers(owner)).get(name)).apply();
+                } catch (Drivers.Incomplete e) {
+                    message = Lang.t("Драйвер не добавлен: для Android ему не хватает файла ", "Driver not added: on Android it lacks the file ") + e.getMessage()
+                            + Lang.t(". Попробуйте более новую версию драйвера.", ". Try a newer version of the driver.");
                 } catch (Exception e) {
                     android.util.Log.e("ProStreet", "Driver import failed", e);
                     message = Lang.t("Не получилось добавить драйвер: нужен .zip с meta.json и файлом .so.", "Could not add the driver: it must be a .zip with meta.json and a .so file.");

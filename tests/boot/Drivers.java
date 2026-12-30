@@ -28,6 +28,17 @@ final class Drivers {
         return out;
     }
 
+    /** The driver was built against Linux libraries that Android does not have. */
+    static final class Incomplete extends IOException {
+        Incomplete(String library) { super(library); }
+    }
+
+    private static void complete(File folder, String library) throws IOException {
+        String bytes = new String(Files.readAllBytes(new File(folder, library).toPath()), "ISO-8859-1");
+        for (String need : new String[] {"libz.so.1", "libzstd.so.1"})
+            if (bytes.contains("\0" + need + "\0") && !new File(folder, need).isFile()) throw new Incomplete(need);
+    }
+
     private static String field(String json, String key) {
         Matcher m = Pattern.compile("\"" + key + "\"\\s*:\\s*\"([^\"\\\\]*)\"").matcher(json);
         return m.find() ? m.group(1) : null;
@@ -63,8 +74,9 @@ final class Drivers {
             if (library == null) library = first;
             if (library == null || !new File(library).getName().equals(library)
                     || !new File(tmp, library).isFile()) throw new IOException("no .so");
+            complete(tmp, library);
             String name = (title == null ? library.replace(".so", "") : title)
-                    .replaceAll("[^A-Za-z0-9._-]+", "_").replaceAll("^\\.+", "");
+                    .replaceAll("[^A-Za-z0-9._-]+", "_").replaceAll("^\\.+|_+$", "");
             if (name.isEmpty()) name = "driver";
             Files.write(new File(tmp, ENTRY).toPath(), library.getBytes("UTF-8"));
             File[] files = tmp.listFiles();

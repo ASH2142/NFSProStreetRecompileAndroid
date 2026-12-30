@@ -19,6 +19,7 @@ if grep -q "set(SDL_DUMMYAUDIO OFF CACHE" "$sdk/thirdparty/CMakeLists.txt"; then
 fi
 if [ "${RU_APK:-OFF}" = ON ]; then
   python3 tools/ru_renderer.py
+  python3 tools/ru_sound.py
   test -f build/adreno/CMakeLists.txt
   if [ ! -e "$sdk/thirdparty/libadrenotools" ]; then
     ln -s "$PWD/build/adreno" "$sdk/thirdparty/libadrenotools"

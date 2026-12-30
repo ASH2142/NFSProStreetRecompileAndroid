@@ -1,5 +1,6 @@
 #pragma once
 #include <cstring>
+#include "ru_weak.h"
 
 // Based on ProStreet NX 9d6a213, native/render_tiling_hooks.cpp.
 // RU TU2 passes the AA table in r3 to the render target constructor.
@@ -41,7 +42,8 @@ REX_EXTERN(sub_82285798) {
   __imp__sub_82285798(ctx, base);
   // A throttle mixes different camera positions on adjacent cube faces.
   // Leave the game's visibility flags untouched in the default quality mode.
-  const int budget = std::clamp(REXCVAR_GET(ru_faces), 1, 6);
+  const int budget = ru_weak::has(ru_weak::kFaces) ? int(ru_weak::kFacesPerFrame)
+                                                : std::clamp(REXCVAR_GET(ru_faces), 1, 6);
   if (budget == 6) {
     static std::atomic_flag logged = ATOMIC_FLAG_INIT;
     if (!logged.test_and_set())
@@ -63,7 +65,8 @@ REX_EXTERN(sub_82285798) {
   const unsigned count = __builtin_popcount(original);
   if (!count) { written = 64; return; }
   const unsigned take = std::min(count, unsigned(budget));
-  const auto frame = nfsmw::nativo::SwapsNativos();
+  static thread_local uint64_t frame;
+  ++frame;  // not the swap count: the renderer can lag and show a half twice
   // Refresh every face when the cube first becomes active.
   unsigned mask = original;
   if (written != 64 && written && take < count) {
@@ -80,6 +83,14 @@ REX_EXTERN(sub_82285798) {
   static thread_local unsigned logs;
   if (logs++ < 10)
     fprintf(stderr, "RU cube frame=%llu %02x -> %02x\n", (unsigned long long)frame, original, mask);
+}
+
+// Size in pixels (of 720 lines) of a piece of scenery, only used to skip it or
+// pick a simpler model. The game skips it below 18 in the scene, 32 in reflections.
+REX_EXTERN(__imp__sub_8268FBC0);
+REX_EXTERN(sub_8268FBC0) {
+  __imp__sub_8268FBC0(ctx, base);
+  if (ru_weak::has(ru_weak::kDetail) && ctx.r3.s32 > 1) ctx.r3.s64 = std::max(ctx.r3.s32 * 3 / 4, 2);
 }
 
 REX_EXTERN(__imp__sub_822642C8);

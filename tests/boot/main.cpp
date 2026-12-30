@@ -77,7 +77,7 @@ static void trace_start(PPCContext &ctx, uint8_t *base) {
 }
 
 void dump_calls();
-static int boot(bool a2dp = false) {
+static int boot() {
   const int duration = getenv("RU_RING") ? observation_seconds : 8;
   if (duration > 0) alarm(unsigned(duration) + 15u);
   fprintf(stderr, "RU duration %d (0 = unlimited)\n", duration);
@@ -107,14 +107,8 @@ static int boot(bool a2dp = false) {
   rex::cvar::SetFlagByName("nfsmw_nativo_ranuras_trabajo", "2");
   // Bind image memory before creating a view or publishing its descriptor.
   rex::cvar::SetFlagByName("nfsmw_nativo_texturas_enlace_hilo", "false");
-  // RP5 A2DP requests ~100 ms in bursts. Two 64 ms SDL buffers cover
-  // a burst, with 32 guest packets of 256 stereo samples for refill.
-  if (a2dp) {
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "3072");
-    rex::cvar::SetFlagByName("audio_maxqframes", "32");
-    rex::cvar::SetFlagByName("audio_sdl_bomba_cola", "32");
-  }
-  fprintf(stderr, "RU audio profile %s\n", a2dp ? "a2dp" : "default");
+  // Room for the reserve that ru_sound.py grows on Bluetooth; speakers settle at 12.
+  rex::cvar::SetFlagByName("audio_maxqframes", "32");
   // Debug-only tuning: each non-comment line is cvar=value. Kept in the
   // app's private files directory (files/debug.cfg), outside the APK and Git.
   // UBWC needs the ru_sync barriers. TU_DEBUG=gmem,noubwc in debug.cfg disables it.
@@ -242,7 +236,7 @@ extern "C" JNIEXPORT void JNICALL Java_dev_ash_ruboot_Boot_run(JNIEnv *env,
                                                                jobject,
                                                                jstring files, jstring data,
                                                                jstring libs,
-                                                               jint seconds, jboolean a2dp) {
+                                                               jint seconds) {
   const char *dir = env->GetStringUTFChars(files, nullptr);
   const char *lib = env->GetStringUTFChars(libs, nullptr);
   if (chdir(dir) || !freopen("device.log", "w", stderr))
@@ -256,7 +250,7 @@ extern "C" JNIEXPORT void JNICALL Java_dev_ash_ruboot_Boot_run(JNIEnv *env,
   observation_seconds = seconds > 0 ? seconds : 0;
   env->ReleaseStringUTFChars(files, dir);
   env->ReleaseStringUTFChars(libs, lib);
-  _exit(boot(a2dp == JNI_TRUE));
+  _exit(boot());
 }
 #endif
 

@@ -9,14 +9,23 @@
 <p align="center">Android ARM64 · RU and US · TU2 · Gamepad and touch controls</p>
 
 <p align="center">
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.1/ProStreet-0.8.1-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.8.1 for Android ARM64 (145.2 MB)"></a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.9.0/ProStreet-0.9.0-arm64.apk"><img src="docs/media/download-en.svg" width="420" alt="Download APK 0.9.0 for Android ARM64 (141.3 MB)"></a>
 </p>
 
 <p align="center">
   <a href="#installation">Installation</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.8.1/ProStreet-0.8.1-arm64.apk.sha256">SHA-256</a> ·
-  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.8.1">Release page</a>
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/download/v0.9.0/ProStreet-0.9.0-arm64.apk.sha256">SHA-256</a> ·
+  <a href="https://github.com/ASH2142/NFSProStreetRecompileAndroid/releases/tag/v0.9.0">Release page</a>
 </p>
+
+## What's new in 0.9.0
+
+- **Mali support.** The game now starts on Mali without the "Vulkan" refusal and draws a complete picture. Tested on one phone, realme C63 with Mali-G57 MC1. Other Mali GPUs are untested.
+- **Slow device.** A new option under Graphics draws the glow at half size, updates reflections more cheaply and drops the smallest scenery. It is off by default. With 640×360 it gave about 28 FPS on Mali-G57.
+- **Bluetooth sound.** Headphones can be connected before or after the game starts. In our recording of a Chicago race on Retroid Pocket 5, 8% of the sound was replaced by silence before the fix and 0.02% after it, so music no longer crackles.
+- **Drivers for Mali.** You can add a PanVK driver from a .zip package. On Mali-G57 the tested PanVK 4.0.1 was about 1.5 times slower than the system driver, so System stays the default.
+
+Not tested in this version: the US edition, reconnecting headphones during play, and sound through the speaker after the change. The tests above used the Russian edition.
 
 ## What's new in 0.8.1
 
@@ -39,7 +48,7 @@ A two-lap race in Nevada was completed on Retroid Pocket 5 with the US edition. 
 - **Any folder.** The game can now live in any folder on the device. Android does not let you pick the storage root itself. SD cards are untested.
 - **Adreno 610 starts.** The game no longer shows a black screen there, but races run at only about 14 FPS (Lenovo TB128FU).
 - **Driver choice.** System Vulkan, the built-in Turnip or your own Turnip package.
-- **Other GPUs.** Devices without Adreno now use the system driver instead of Turnip, which cannot work there. **Mali is untested.**
+- **Other GPUs.** Devices without Adreno now use the system driver instead of Turnip, which cannot work there.
 - **Checked on** Retroid Pocket 5 and Lenovo TB128FU. RMX6699 has not been rechecked with 0.7.0.
 
 **Known issue.** On Retroid Pocket 5 the GPU occasionally hangs. The console recovers by itself and you see a short stutter. If the picture ever freezes completely, restart the game.
@@ -49,8 +58,8 @@ A two-lap race in Nevada was completed on Retroid Pocket 5 with the US edition. 
 | Section | What you can set |
 |---|---|
 | **Игра** (Game) | The game folder. Another folder needs access to all files, Android asks for it |
-| **Графика** (Graphics) | Game resolution, screen resolution, and GSR, FSR or CAS upscaling |
-| **Драйвер** (Driver) | Auto, system Vulkan, Turnip, or a driver from a .zip package (Adreno only) |
+| **Графика** (Graphics) | Game resolution, screen resolution, GSR, FSR or CAS upscaling, and the **Slow device** option |
+| **Драйвер** (Driver) | Auto, system Vulkan, Turnip (Adreno only), or a driver from a .zip package: Turnip for Adreno, PanVK for Mali |
 
 Auto uses the system driver on Snapdragon 8 Elite (SM8750) and on GPUs other than Adreno, and Turnip everywhere else. If a driver lacks something the game needs, the app closes and says what is missing the next time you open it. The system driver of Retroid Pocket 5 is one of those, so keep Auto there.
 
@@ -85,8 +94,9 @@ Pressing anything on a physical gamepad hides the panel, touching the screen bri
 | Snapdragon 8 Elite (RMX6699) | about 57 FPS | — |
 | Retroid Pocket 5 | about 45 FPS | 48–50 FPS |
 | Adreno 610, 4 GB RAM (Lenovo TB128FU) | 10–16 FPS | — |
+| Mali-G57 MC1, 8 GB RAM (realme C63), 640×360 with Slow device | about 28 FPS | — |
 
-Measured in version 0.5.0 in different races, so the figures are approximate. Adreno 610 was measured in 0.7.0 on the starting grid. A lower game resolution hardly helps there.
+Measured in version 0.5.0 in different races, so the figures are approximate. Adreno 610 was measured in 0.7.0 on the starting grid. A lower game resolution hardly helps there. Mali-G57 was measured shortly before 0.9.0. The first seconds after the start are slower, and at 1280×720 without Slow device it runs at about 14 FPS.
 
 Game resolution on Retroid Pocket 5, version 0.7.0, the same scene in the Willow Springs paddock:
 
@@ -109,7 +119,7 @@ At 640×360 a race also ran at 60 FPS, at 1920×1080 at 38–44 FPS.
 
 ## Installation
 
-**Updating from release versions 0.3.0–0.6.0.** Install the APK over the current version. There is no need to uninstall the app or copy the `game` folder again.
+**Updating from 0.3.0 or newer.** Install the APK over the current version. There is no need to uninstall the app or copy the `game` folder again.
 
 **First installation**
 

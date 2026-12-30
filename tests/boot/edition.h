@@ -11,6 +11,9 @@
 #define __imp__sub_824B3BD0 __imp__sub_824B3B80
 #define sub_824B3168 sub_824B3118
 #define __imp__sub_824B3168 __imp__sub_824B3118
+// Size of scenery on screen
+#define sub_8268FBC0 sub_8268F920
+#define __imp__sub_8268FBC0 __imp__sub_8268F920
 // Render queue
 #define sub_825EA030 sub_825E9D68
 #define __imp__sub_825EA030 __imp__sub_825E9D68

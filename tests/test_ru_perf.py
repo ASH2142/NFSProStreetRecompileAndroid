@@ -23,6 +23,14 @@ class PerfTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 patch(source.replace("eq", "lt"))
 
+    def test_ring_wait_before_spin(self):
+        loop = "loc_%s:\nx;\ngoto loc_%s;\nREX_LOAD_U32(ctx.r29.u32 + 10896);\n"
+        for label in ("8288DD64", "8288DA84"):
+            text = patch("\n" + loop % (label, label))
+            self.assertEqual(text.count("ru_ring_wait(seen);"), 1)
+            self.assertLess(text.index("ru_ring_wait(seen);"), text.index(f"loc_{label}:"))
+        self.assertNotIn("ru_ring_wait(seen);", patch("\nloc_8288DA84:\nx;\n"))
+
     def test_device_lost_still_running(self):
         from tools.ru_fps import session_report
 

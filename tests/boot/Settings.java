@@ -18,11 +18,12 @@ final class Settings {
     }
 
     /** Lines read by the native side from files/launcher.cfg. */
-    static String config(int scene, String upscale, String driver) {
+    static String config(int scene, String upscale, String driver, boolean weak) {
         Map<String, String> out = new LinkedHashMap<>();
         out.put("driver", driver);
         out.put("ru_resolution", Integer.toString(scene));
         out.put("present_effect", upscale);
+        out.put("ru_weak", weak ? "7" : "0");
         StringBuilder text = new StringBuilder();
         for (Map.Entry<String, String> e : out.entrySet())
             text.append(e.getKey()).append('=').append(e.getValue()).append('\n');

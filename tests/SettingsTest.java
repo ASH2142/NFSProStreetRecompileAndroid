@@ -26,8 +26,9 @@ public class SettingsTest {
         check(Settings.output(0, 2352, 1080) == null && Settings.output(1080, 1920, 1080) == null, "native");
         int[] s = Settings.output(720, 1080, 2352);
         check(s[0] == 1568 && s[1] == 720, "720 lines keep the shape");
-        check(Settings.config(75, "fsr", "system")
-                .equals("driver=system\nru_resolution=75\npresent_effect=fsr\n"), "config");
+        check(Settings.config(75, "fsr", "system", false)
+                .equals("driver=system\nru_resolution=75\npresent_effect=fsr\nru_weak=0\n"), "config");
+        check(Settings.config(50, "bilinear", "system", true).endsWith("\nru_weak=7\n"), "slow device");
 
         File home = new File("/storage/emulated/0");
         check(Settings.fromTree("primary:Games/PS", home).equals(new File(home, "Games/PS")), "primary");
@@ -55,6 +56,12 @@ public class SettingsTest {
             check(false, "path in libraryName");
         } catch (IOException expected) {}
         check(Drivers.list(root).size() == 1, "failed import leaves nothing");
+        try {
+            Drivers.add(root, zip("meta.json", "{\"name\":\"P\",\"libraryName\":\"y.so\"}", "y.so", "\0libz.so.1\0"));
+            check(false, "missing library accepted");
+        } catch (Drivers.Incomplete e) {
+            check(e.getMessage().equals("libz.so.1") && Drivers.list(root).size() == 1, "missing library named");
+        }
         System.out.println("PASS");
     }
 }

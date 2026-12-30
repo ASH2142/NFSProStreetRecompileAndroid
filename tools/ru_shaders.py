@@ -1,7 +1,8 @@
 """Generate private four-set NFSSPV v1 libraries with the container keys of each version."""
 
 from pathlib import Path
-import hashlib, json, re, struct, sys
+import hashlib, json, os, re, struct, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 from xxhash import xxh3_64_intdigest as checksum
 
 
@@ -15,6 +16,55 @@ def identity(raw):
         if fields[i]:
             fields[i] -= start
     return tuple(fields), raw[start:]
+
+
+TOOLS = (
+    Path(os.environ.get("UNITY_ANDROID", "/Applications/Unity/Hub/Editor/6000.5.1f1/PlaybackEngines/AndroidPlayer"))
+    / "NDK/shader-tools/darwin-x86_64"
+)
+
+
+def tool(name, *args, data):
+    done = subprocess.run([TOOLS / name, *args], input=data, capture_output=True)
+    if done.returncode:
+        raise ValueError(f"{name}: {done.stderr.decode()[:500]}")
+    return done.stdout
+
+
+def without_addresses(code):
+    """Constants always come through uniform buffers (spec constant bit 256).
+    Drop the unused 64-bit address path: many Mali drivers cannot compile it."""
+    assemble = ("spirv-as", "--preserve-numeric-ids", "--target-env", "vulkan1.2", "-", "-o", "-")
+    disassemble = ("spirv-dis", "--raw-id", "--no-indent", "-")
+    text = tool(*disassemble, data=code).decode()
+    spec = re.search(r"OpDecorate (%\d+) SpecId 0\n", text)
+    bit = re.search(r"(%\d+) = OpConstant %\d+ 256\n", text)
+    if spec and bit:
+        text = re.sub(
+            rf"(%\d+) = OpSpecConstantOp (%\d+) BitwiseAnd {spec[1]} {bit[1]}\n",
+            r"\1 = OpConstant \2 256\n",
+            text,
+        )
+    code = tool(
+        "spirv-opt", "--target-env=vulkan1.2", "--preserve-bindings", "--ccp",
+        "--simplify-instructions", "--eliminate-dead-branches", "--merge-blocks",
+        "--eliminate-dead-code-aggressive", "--eliminate-dead-variables",
+        "--remove-unused-interface-variables", "-", "-o", "-",
+        data=tool(*assemble, data=text.encode()),
+    )
+    text = tool(*disassemble, data=code).decode()
+    for old, new in [
+        ("OpCapability PhysicalStorageBufferAddresses\n", ""),
+        ("OpCapability Int64\n", ""),
+        ('OpExtension "SPV_KHR_physical_storage_buffer"\n', ""),
+        ("OpMemoryModel PhysicalStorageBuffer64", "OpMemoryModel Logical"),
+    ]:
+        text = text.replace(old, new)
+    if "PhysicalStorageBuffer" in text or "OpTypeInt 64" in text:
+        raise ValueError("the shader still needs 64-bit addresses")
+    code = tool(*assemble, data=text.encode())
+    tool("spirv-val", "--target-env", "vulkan1.2", "-", data=code)
+    return code
 
 
 def generate(us):
@@ -49,6 +99,8 @@ def generate(us):
     expected = Path("build/probe.order").read_text().split()
     if expected != ["0", hashlib.sha256(mobile).hexdigest()]:
         raise ValueError("regenerate compact shader probe")
+    with ThreadPoolExecutor(8) as pool:
+        compiled = list(pool.map(without_addresses, compiled))
     b = (out.parent / "game_root/NFS/00GLOBAL.BIN").read_bytes()
     results = []
     miss = []

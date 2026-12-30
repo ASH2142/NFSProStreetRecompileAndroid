@@ -20,6 +20,16 @@ def save(name, text):
 save("ru_sync.h", """#pragma once
 // Include after the SDK headers: they configure vulkan.h.
 
+#include <sched.h>
+#include <unistd.h>
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <fstream>
+#include <string>
+#include <utility>
+#include <vector>
+
 REXCVAR_DECLARE(bool, ru_sync_passes);
 REXCVAR_DECLARE(bool, ru_sync_transfers);
 
@@ -33,14 +43,60 @@ inline constexpr VkAccessFlags kPassAccess =
     VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
     VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 inline constexpr VkPipelineStageFlags kStages = kPassStages | VK_PIPELINE_STAGE_TRANSFER_BIT;
+// No vertex shader of the game samples a texture. Mali runs vertex work of the
+// next pass while it shades this one, unless a dependency names that stage.
+inline bool vertex = true;
+// Submit a scene while the previous one is still running.
+inline bool overlap = false;
+inline bool marks = true;  // GPU timestamps between categories
+// A frame later than a 60 Hz tick is shown at once instead of at the next tick.
+inline bool free_swap = true;
+// The game's render thread sleeps instead of spinning while it waits for the ring.
+inline std::atomic<bool> ring_sleep{false};
+// Keep the ring thread on the fastest cores. Call it on that thread.
+inline bool ring_pin = false;
+inline void pinRing(bool pin) {
+  static const auto masks = [] {
+    std::pair<cpu_set_t, cpu_set_t> m;  // fast, all
+    CPU_ZERO(&m.first);
+    CPU_ZERO(&m.second);
+    std::vector<long> speed;
+    for (int i = 0; i < CPU_SETSIZE; ++i) {
+      const std::string cpu = "/sys/devices/system/cpu/cpu" + std::to_string(i);
+      if (access(cpu.c_str(), F_OK)) break;
+      long v = 0;
+      if (!(std::ifstream(cpu + "/cpu_capacity") >> v))
+        std::ifstream(cpu + "/cpufreq/cpuinfo_max_freq") >> v;
+      speed.push_back(v);
+    }
+    const long best = speed.empty() ? 0 : *std::max_element(speed.begin(), speed.end());
+    int fast = 0;
+    for (size_t i = 0; i < speed.size(); ++i) {
+      CPU_SET(i, &m.second);
+      if (speed[i] == best) {
+        CPU_SET(i, &m.first);
+        ++fast;
+      }
+    }
+    fprintf(stderr, "RU cores %zu, fast %d\\n", speed.size(), fast);
+    return m;
+  }();
+  ring_pin = pin;
+  if (sched_setaffinity(0, sizeof(cpu_set_t), pin ? &masks.first : &masks.second))
+    fprintf(stderr, "RU ring affinity failed\\n");
+}
+inline VkPipelineStageFlags vertexStage() { return vertex ? VK_PIPELINE_STAGE_VERTEX_SHADER_BIT : 0; }
+inline VkPipelineStageFlags only(VkPipelineStageFlags stages) {
+  return vertex ? stages : stages & ~VkPipelineStageFlags(VK_PIPELINE_STAGE_VERTEX_SHADER_BIT);
+}
 inline constexpr VkAccessFlags kAccess =
     kPassAccess | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
 
 // The create info keeps a pointer to deps until vkCreateRenderPass.
 inline void passDependencies(VkSubpassDependency (&deps)[2], VkRenderPassCreateInfo &info) {
   if (!REXCVAR_GET(ru_sync_passes)) return;
-  deps[0] = {VK_SUBPASS_EXTERNAL, 0, kStages, kPassStages, kAccess, kPassAccess, 0};
-  deps[1] = {0, VK_SUBPASS_EXTERNAL, kPassStages, kStages, kPassAccess, kAccess, 0};
+  deps[0] = {VK_SUBPASS_EXTERNAL, 0, only(kStages), only(kPassStages), kAccess, kPassAccess, 0};
+  deps[1] = {0, VK_SUBPASS_EXTERNAL, only(kPassStages), only(kStages), kPassAccess, kAccess, 0};
   info.dependencyCount = 2;
   info.pDependencies = deps;
 }
@@ -128,10 +184,30 @@ inline void beforeCopy(VkImage from, VkImage to, const VkImageCopy &c) {
 # Internal resolution. The game always draws 1280-pitch targets; scale those
 # host images, their passes, resolves and the presented frame together.
 # Everything downstream of a resolve rectangle then works in host pixels.
+# Launcher option "slow device": cheaper picture, off by default.
+save("ru_weak.h", """#pragma once
+#include <atomic>
+#include <rex/cvar.h>
+
+REXCVAR_DECLARE(int32_t, ru_weak);
+
+namespace ru_weak {
+enum : int32_t { kHalf = 1, kFaces = 2, kDetail = 4 };
+// Three faces per frame: opposite halves of the cube are one frame apart.
+inline constexpr unsigned kFacesPerFrame = 3;
+inline int32_t chosen() {
+  static const int32_t value = REXCVAR_GET(ru_weak);
+  return value;
+}
+inline std::atomic<int32_t> off{0};  // switched by ru_ab
+inline bool has(int32_t bit) { return chosen() & ~off.load(std::memory_order_relaxed) & bit; }
+}  // namespace ru_weak
+""")
 save("ru_scale.h", """#pragma once
 #include <algorithm>
 #include <cstdint>
 #include <rex/cvar.h>
+#include "ru_weak.h"
 
 REXCVAR_DECLARE(int32_t, ru_resolution);
 
@@ -142,12 +218,17 @@ inline int32_t percent() {
   static const int32_t value = std::clamp(REXCVAR_GET(ru_resolution), 50, 150) / 25 * 25;
   return value;
 }
-inline bool active(uint32_t pitch) { return pitch == kScene && percent() != 100; }
+// Glow and other full-screen effects are drawn at half of 1280x720 whatever the
+// resolution of the game. ru_weak halves that; the image size is fixed at start.
+inline int32_t percent(uint32_t pitch) {
+  return pitch == kScene ? percent() : pitch == kScene / 2 && (ru_weak::chosen() & ru_weak::kHalf) ? 50 : 100;
+}
+inline bool active(uint32_t pitch) { return percent(pitch) != 100; }
 template <typename T>
 inline T at(uint32_t pitch, T v) {
-  return active(pitch) ? T(int64_t(v) * percent() / 100) : v;
+  return active(pitch) ? T(int64_t(v) * percent(pitch) / 100) : v;
 }
-inline float factor(uint32_t pitch) { return active(pitch) ? float(percent()) / 100.0f : 1.0f; }
+inline float factor(uint32_t pitch) { return active(pitch) ? float(percent(pitch)) / 100.0f : 1.0f; }
 }  // namespace ru_scale
 """)
 
@@ -184,6 +265,58 @@ def sync_transfers(text, commands, expected):
     assert count == expected, (commands, count)
     return text
 
+
+# GPUs without block-compressed textures and Vulkan 1.1 drivers (mostly Mali),
+# from NFSMW-Recompiled-Mobile 248aff9 (GPL-3.0).
+mw = Path("build/mw-android/nativo/app/src")
+for header in ("nfsmw_texturas_bc.h", "nfsmw_spirv_vulkan11.h", "nfsmw_gpu_compatibilidad.h"):
+    save(header, (mw / header).read_text())
+save("ru_compat.h", """#pragma once
+#include <vector>
+#include "nfsmw_spirv_vulkan11.h"
+#include "nfsmw_texturas_bc.h"
+
+namespace ru_compat {
+inline bool spirv13 = false;  // set once, before any module is created
+
+template <class Functions>
+VkResult createModule(const Functions &dfn, VkDevice device, VkShaderModuleCreateInfo info,
+                      VkShaderModule *module) {
+  std::vector<uint32_t> converted;
+  if (spirv13 && nfsmw::spirv11::Necesita(info.pCode, info.codeSize / 4)) {
+    converted = nfsmw::spirv11::Convertir(info.pCode, info.codeSize / 4);
+    if (!converted.empty()) {
+      info.codeSize = converted.size() * 4;
+      info.pCode = converted.data();
+    }
+  }
+  return dfn.vkCreateShaderModule(device, &info, nullptr, module);
+}
+
+inline uint32_t blockIndex(VkFormat format) {
+  switch (format) {
+    case VK_FORMAT_BC1_RGBA_UNORM_BLOCK: return 1;
+    case VK_FORMAT_BC2_UNORM_BLOCK: return 2;
+    case VK_FORMAT_BC3_UNORM_BLOCK: return 3;
+    case VK_FORMAT_BC4_UNORM_BLOCK: return 4;
+    case VK_FORMAT_BC5_UNORM_BLOCK: return 5;
+    default: return 0;
+  }
+}
+
+// RGBA8 -> A1R5G5B5. BC1 colours are 5:6:5 with 1-bit alpha.
+inline void packA1R5G5B5(std::vector<uint8_t> &data) {
+  const size_t n = data.size() / 4;
+  for (size_t i = 0; i < n; ++i) {
+    const uint8_t *c = data.data() + i * 4;
+    const uint16_t v = uint16_t((c[3] >> 7) << 15 | (c[0] >> 3) << 10 | (c[1] >> 3) << 5 | c[2] >> 3);
+    data[i * 2] = uint8_t(v);
+    data[i * 2 + 1] = uint8_t(v >> 8);
+  }
+  data.resize(n * 2);
+}
+}  // namespace ru_compat
+""")
 
 name = "nfsmw_nativo_dibujos.cpp"
 s = (nx / name).read_text()
@@ -258,7 +391,7 @@ def once(text, old, new):
 s = once(s, "  VkRenderPass CrearPase(const uint32_t formatos[5], uint32_t modo_carga) const {\n",
          """  VkRenderPass CrearPase(const uint32_t formatos[5], uint32_t modo_carga) const {
     // Bits 4..8: attachments whose owed clear becomes this pass's loadOp.
-    const uint32_t ru_mask = modo_carga >> 4;
+    const uint32_t ru_mask = modo_carga >> 4 & 31;
     modo_carga &= 15;
 """)
 s = once(s, "const bool borrar = modo_carga == kCargaBorrar ||",
@@ -342,6 +475,107 @@ s = once(s, """no se pudieron preparar los dibujos nativos");
 """, """no se pudieron preparar los dibujos nativos");
     ru_refuse("draw resources");
 """)
+# The dependencies are part of the pass: bit 10 keeps both kinds apart.
+s = once(s, "    const uint64_t clave =\n        XXH3_64bits_withSeed(formatos, sizeof(uint32_t) * 5, modo_carga);",
+         "    if (!ru_sync::vertex) modo_carga |= 1u << 10;\n"
+         "    const uint64_t clave =\n        XXH3_64bits_withSeed(formatos, sizeof(uint32_t) * 5, modo_carga);")
+# Constants come through dynamic UBOs. 64-bit addresses are only the old path.
+s = once(s, """        {propiedades.shaderInt64, "shaderInt64"},
+        {propiedades.bufferDeviceAddress, "bufferDeviceAddress"},
+""", """        {propiedades.independentBlend, "independentBlend"},
+""")
+s = once(s, "    direccion_bufer_ = reinterpret_cast<FnDireccionBufer>(\n", """    const bool old_vulkan = REXCVAR_GET(ru_vulkan11);
+    ru_compat::spirv13 = propiedades.apiVersion < VK_MAKE_API_VERSION(0, 1, 2, 0) || old_vulkan;
+    if (propiedades.shaderInt64 && propiedades.bufferDeviceAddress && !old_vulkan)
+      direccion_bufer_ = reinterpret_cast<FnDireccionBufer>(
+""")
+s = once(s, "    if (!direccion_bufer_ || !CrearSubida() ||", """    {
+      const VkFormat blocks[] = {VK_FORMAT_BC1_RGBA_UNORM_BLOCK, VK_FORMAT_BC2_UNORM_BLOCK,
+                                 VK_FORMAT_BC3_UNORM_BLOCK, VK_FORMAT_BC4_UNORM_BLOCK, VK_FORMAT_BC5_UNORM_BLOCK};
+      const auto usable = [&](VkFormat format) {
+        constexpr VkFormatFeatureFlags need = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+            VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+        VkFormatProperties fp{};
+        dispositivo_->vulkan_instance()->functions().vkGetPhysicalDeviceFormatProperties(
+            dispositivo_->physical_device(), format, &fp);
+        return (fp.optimalTilingFeatures & need) == need;
+      };
+      std::string cpu;
+      for (uint32_t i = 0; i < 5; ++i) {
+        bc_cpu_[i] = REXCVAR_GET(ru_bc_cpu) || !usable(blocks[i]);
+        if (bc_cpu_[i]) cpu += " BC" + std::to_string(i + 1);
+      }
+      bc1_16_ = bc_cpu_[0] && usable(VK_FORMAT_A1R5G5B5_UNORM_PACK16);
+      fprintf(stderr, "RU compat: 64-bit addresses %s, SPIR-V %s, unpacked on CPU:%s\\n",
+              direccion_bufer_ ? "yes" : "no", ru_compat::spirv13 ? "1.3" : "1.5",
+              cpu.empty() ? " none" : cpu.c_str());
+    }
+    if (!CrearSubida() ||""")
+s = once(s, "                 VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;\n",
+         """                 VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+    if (direccion_bufer_) info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+""")
+s = once(s, "    reserva.pNext = &banderas;\n", "    reserva.pNext = direccion_bufer_ ? &banderas : nullptr;\n")
+s = once(s, "    VkBufferDeviceAddressInfo direccion{};\n", """    if (!direccion_bufer_) {
+      subida_direccion_ = 0;
+      return true;
+    }
+    VkBufferDeviceAddressInfo direccion{};
+""")
+# Without addresses only the UBO path exists.
+s = once(s, "usar_ubo_ = REXCVAR_GET(nfsmw_nativo_constantes_ubo);",
+         "usar_ubo_ = REXCVAR_GET(nfsmw_nativo_constantes_ubo) || !direccion_bufer_;")
+s = once(s, "alternar_ubo_s_ = REXCVAR_GET(nfsmw_nativo_constantes_ubo_alternar_s);",
+         "alternar_ubo_s_ = direccion_bufer_ ? REXCVAR_GET(nfsmw_nativo_constantes_ubo_alternar_s) : 0;")
+# The hash thread copies guest blocks straight into the upload buffer.
+s = once(s, "const bool pedido = REXCVAR_GET(nfsmw_nativo_texturas_huella_hilo);",
+         "const bool pedido = REXCVAR_GET(nfsmw_nativo_texturas_huella_hilo) &&\n"
+         "                        std::none_of(bc_cpu_.begin(), bc_cpu_.end(), [](bool cpu) { return cpu; });")
+count = s.count("dfn_.vkCreateShaderModule(device_, &info, nullptr, ")
+assert count == 6, count
+s = s.replace("dfn_.vkCreateShaderModule(device_, &info, nullptr, ", "ru_compat::createModule(dfn_, device_, info, ")
+marker = "    // size_2d: 13 + 13 bits"
+s = once(s, """      Avisar(400 + formato, "formato de textura todavia no soportado: se usa una vacia");
+      return;
+    }
+""", """      Avisar(400 + formato, "formato de textura todavia no soportado: se usa una vacia");
+      return;
+    }
+    // tf stays in the guest format for untiling, mip addresses and byte order.
+    const uint32_t bc = ru_compat::blockIndex(tf.formato);
+    const bool bc_cpu = bc && bc_cpu_[bc - 1];
+    const VkFormat formato_host = !bc_cpu ? tf.formato : bc == 4 ? VK_FORMAT_R8_UNORM
+        : bc == 5 ? VK_FORMAT_R8G8_UNORM : bc == 1 && bc1_16_ ? VK_FORMAT_A1R5G5B5_UNORM_PACK16
+        : VK_FORMAT_R8G8B8A8_UNORM;
+""")
+s = once(s, "CrearTexturaEnHilo(textura, tf.formato, ancho_host", "CrearTexturaEnHilo(textura, formato_host, ancho_host")
+s = once(s, "CrearTextura(textura.imagen, tf.formato, ancho_host", "CrearTextura(textura.imagen, formato_host, ancho_host")
+s = once(s, "RanuraVista(textura.imagen.imagen, tf.formato, swizzle", "RanuraVista(textura.imagen.imagen, formato_host, swizzle")
+s = once(s, "    textura.huella = huella;\n    textura.datos.swap(datos);\n", """    if (bc_cpu) {
+      if (!nfsmw::bc::Convertir(nfsmw::bc::Formato(bc), datos, textura.imagen.ancho, textura.imagen.alto, capas,
+                                textura.niveles, temporal_bc_, textura.desplazamiento_nivel)) {
+        Avisar(399, "textura comprimida invalida: se usa una vacia");
+        ranura = 0;
+        return;
+      }
+      datos.swap(temporal_bc_);
+      if (bc == 1 && bc1_16_) {
+        ru_compat::packA1R5G5B5(datos);
+        for (uint32_t n = 0; n < textura.niveles; ++n) textura.desplazamiento_nivel[n] /= 2;
+      }
+    }
+    textura.huella = huella;
+    textura.datos.swap(datos);
+""")
+s = once(s, "  FnDireccionBufer direccion_bufer_ = nullptr;\n", """  FnDireccionBufer direccion_bufer_ = nullptr;
+  std::array<bool, 5> bc_cpu_{};
+  bool bc1_16_ = false;
+  std::vector<uint8_t> temporal_bc_;
+""")
+s = once(s, "REXCVAR_DEFINE_BOOL(nfsmw_nativo_constantes_ubo, true,", """REXCVAR_DEFINE_BOOL(ru_bc_cpu, false, "GPU", "Unpack BC1-5 on the CPU even if the GPU reads them");
+REXCVAR_DEFINE_BOOL(ru_vulkan11, false, "GPU", "Behave as on a Vulkan 1.1 driver without 64-bit addresses");
+REXCVAR_DEFINE_BOOL(nfsmw_nativo_constantes_ubo, true,""")
+s = once(s, '#include "nfsmw_nativo_shaders.h"\n', '#include "ru_compat.h"\n#include "nfsmw_nativo_shaders.h"\n')
 s = once(s, "  bool CrearDescriptores() {\n", """  bool CrearDescriptores() {
     ru_clear::clearNow = [this](const ru_clear::Owed& o) { return ClearOwed(o); };
 """)
@@ -355,6 +589,11 @@ s = (
         "rex::filesystem::GetExecutableFolder()", "std::filesystem::current_path()"
     )
 )
+# The SDK asks for vertex shader stores, geometry shaders and wireframe only to
+# emulate the Xenos GPU. This renderer does not use them and Mali lacks them.
+marker = "provider_ = rex::ui::vulkan::VulkanProvider::Create(true, true);"
+assert s.count(marker) == 1
+s = s.replace(marker, marker + "\n      if (!provider_) provider_ = rex::ui::vulkan::VulkanProvider::Create(false, true);")
 marker = "const std::filesystem::path carpeta_nro = std::filesystem::current_path();"
 assert s.count(marker) == 1
 s = s.replace(marker, 'const std::filesystem::path carpeta_nro = getenv("RU_DATA");')
@@ -376,6 +615,39 @@ for marker, label in [
 """
         % label,
     )
+# D3D holds each finished frame until the next 60 Hz tick, and the ring thread
+# sleeps meanwhile. NX removes that, but only knew the callback of the English
+# executable, so the Russian one kept waiting. Frames that made it in time
+# still wait for the tick: that is what limits the game to 60 FPS.
+marker = "    constexpr uint32_t kCallbackSwap = 0x828848A8u;"
+assert s.count(marker) == 1
+s = s.replace(marker, """#ifdef PS_US
+    constexpr uint32_t kCallbackSwap = 0x828848A8u;
+#else
+    constexpr uint32_t kCallbackSwap = 0x82884B88u;
+#endif""")
+marker = "    if (intervalo == 0) {\n      return;\n    }\n"
+assert s.count(marker) == 1
+s = s.replace(marker, """    // Each frame moves the due time by one tick, so early frames cannot add up
+    // to more than 60 FPS. The margin keeps a steady 60 on the ticks.
+    static Reloj::time_point due{};
+    constexpr std::chrono::microseconds kTick(16667), kMargin(800);
+    const auto now = Reloj::now();
+    const bool late = now >= due + kMargin;
+    due = std::min<Reloj::time_point>(std::max(now, due) + kTick, now + kTick * 3 / 2);
+""" + marker + """    static std::atomic_uint seen{0};
+    if (!seen++) fprintf(stderr, "RU swap interval %u, free %d\\n", intervalo, ru_sync::free_swap);
+    if (!ru_sync::free_swap || !late) return;
+""")
+s = include_sync(s)
+s += """
+// Called by the game's D3D wait, see tools/ru_waits.py.
+extern "C" unsigned ru_ring_seen() { return nfsmw::nativo::ProgresoAnillo(); }
+extern "C" void ru_ring_wait(unsigned seen) {
+  if (ru_sync::ring_sleep.load(std::memory_order_relaxed))
+    nfsmw::nativo::EsperarProgresoAnillo(seen, std::chrono::microseconds(500));
+}
+"""
 save(name, s)
 
 # These four TU2 entry points have matching function boundaries at +0x2e0.
@@ -388,6 +660,19 @@ for address in (0x82879A18, 0x82879E00, 0x82878F40, 0x82879438):
     assert f"sub_{address:X}" in source
     source = source.replace(f"sub_{address:X}", f"sub_{address+0x2e0:X}")
 save(name, '#include "nfspsru_pch.h"\n' + source)
+
+# Before each XAudio frame wait for the game's mixer: a frame asked for too early
+# is submitted as silence, 8 % of a race on Bluetooth. Both entry points are at +0x2e0.
+name = "nfsps_audio_server.cpp"
+source = (nx.parent / name).read_text()
+marker = "REX_PLATFORM_SWITCH != 0 ? 30 : 0"
+assert source.count(marker) == 1
+source = '#include "nfspsru_pch.h"\n' + source.replace(marker, "30")
+save("us/" + name, source)
+for address in (0x82801418, 0x82AA57B0):
+    assert f"sub_{address:X}" in source
+    source = source.replace(f"sub_{address:X}", f"sub_{address+0x2e0:X}")
+save(name, source)
 
 # SDL does not own the SurfaceView. Use Android's current buffer dimensions.
 surface = Path("build/mw-android/nativo/sdk/src/ui/surface_android.cpp")
@@ -454,7 +739,8 @@ for marker, before in [
         uploaded.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT |
                                  VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
         dfn_.vkCmdPipelineBarrier(comandos_subida_, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                 VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &uploaded, 0, nullptr, 0, nullptr);
+                                 ru_sync::vertex ? VkPipelineStageFlags(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT)
+                                                 : ru_sync::only(ru_sync::kStages), 0, 1, &uploaded, 0, nullptr, 0, nullptr);
         """),
 ]:
     assert s.count(marker) == 1
@@ -504,6 +790,7 @@ patch_once(marker, marker + """
   unsigned ru_faces_copied_ = 0;
   unsigned ru_scene_run_ = 0;
   bool ru_new_target_ = false;
+  bool ru_pin_wanted_ = false;
   uint64_t ru_deferred_ = 0;""")
 marker = "bool EmpezarGrabacion() {"
 patch_once(marker, marker + """
@@ -520,11 +807,12 @@ marker = "envio.pCommandBuffers = bufers.data();"
 patch_once(marker, marker + """
       // Wait outside AcquireQueue. Do not accumulate submissions.
       for (auto& previous : ranuras_)
-        if (previous.pendiente) Completar(previous);""")
+        if (previous.pendiente && (!ru_sync::overlap || previous.orden < envios_)) Completar(previous);""")
 marker = "lecturas_pendientes_.clear();\n    }\n    if (esperar) {"
 patch_once(marker, """lecturas_pendientes_.clear();
       // Keep transitions, explicit waits and CPU readbacks synchronous.
-      if (ru_new_target_ || ru_faces_copied_ < 6 || !ranura.lecturas.empty() || esperar)
+      if (ru_new_target_ ||
+          ru_faces_copied_ < (ru_weak::chosen() & ru_weak::kFaces ? ru_weak::kFacesPerFrame : 6u) || !ranura.lecturas.empty() || esperar)
         ru_scene_run_ = 0;
       else if (ru_scene_run_ < 60)
         ++ru_scene_run_;
@@ -539,6 +827,79 @@ patch_once("REXCVAR_DEFINE_BOOL(ru_wait_scene,", """REXCVAR_DEFINE_BOOL(ru_sync_
 REXCVAR_DEFINE_BOOL(ru_sync_transfers, true, "GPU", "Memory barriers between consecutive transfers");
 REXCVAR_DEFINE_BOOL(ru_defer_clears, true, "GPU", "Clear render targets inside the pass that uses them");
 REXCVAR_DEFINE_BOOL(ru_wait_scene,""")
+# Mali: see ru_sync.h. ru_ab alternates a choice every few seconds and reports both.
+assert s.count("VK_PIPELINE_STAGE_VERTEX_SHADER_BIT") == 5
+s = s.replace("VK_PIPELINE_STAGE_VERTEX_SHADER_BIT", "ru_sync::vertexStage()")
+patch_once("    ranuras_usadas_ = uint32_t(", """    {
+      const bool arm = dispositivo_->properties().vendorID == 0x13B5;
+      const int32_t choice = REXCVAR_GET(ru_mali) < 0 ? (arm ? 1 : 0) : REXCVAR_GET(ru_mali);
+      ru_sync::vertex = !(choice & 1);
+      ru_sync::overlap = choice & 2;
+      ru_sync::marks = !(choice & 4);
+      // Adreno 650 hung only with this on (3 of 3 in one race, 6 in another), for 5 % more FPS.
+      ru_sync::free_swap = REXCVAR_GET(ru_free_swap) < 0 ? arm : REXCVAR_GET(ru_free_swap) != 0;
+      // Small gains on Mali-G57 with two fast cores, not measured elsewhere.
+      const int32_t threads = REXCVAR_GET(ru_ring) < 0 ? (arm ? 3 : 0) : REXCVAR_GET(ru_ring);
+      ru_sync::ring_sleep = threads & 1;
+      ru_pin_wanted_ = threads & 2;
+      fprintf(stderr, "RU mali choices %d, free swap %d\\n", choice, ru_sync::free_swap);
+    }
+    ranuras_usadas_ = uint32_t(""")
+patch_once("        (!ranura.categorias.empty() && ranura.categorias.back() == categoria)) {",
+           "        (!ranura.categorias.empty() && (!ru_sync::marks || ranura.categorias.back() == categoria))) {")
+patch_once("    nfsmw::reflejo_demanda::AnotarSwap();", """    if (ru_pin_wanted_) {  // this is the ring thread
+      ru_pin_wanted_ = false;
+      ru_sync::pinRing(true);
+    }
+    if (const int32_t ab = REXCVAR_GET(ru_ab)) {
+      static auto start = std::chrono::steady_clock::now();
+      static int frames = -4;
+      static uint64_t gpu = 0;
+      const auto now = std::chrono::steady_clock::now();
+      if (++frames <= 0) {
+        start = now;
+        gpu = gpu_ns_;
+      } else if (const double ms = std::chrono::duration<double, std::milli>(now - start).count(); ms >= 5000) {
+        fprintf(stderr, "RU ab %d%d%d%d%d%d%d%d frame=%.2f ms gpu=%.2f ms n=%d\\n", !ru_sync::vertex, ru_sync::overlap,
+                !ru_sync::marks, ru_sync::free_swap,
+                ru_sync::ring_sleep.load(), ru_sync::ring_pin, ru_weak::has(ru_weak::kFaces),
+                ru_weak::has(ru_weak::kDetail), ms / frames, double(gpu_ns_ - gpu) / 1e6 / frames, frames);
+        // Gray code: one choice changes at a time, every combination comes round.
+        static uint32_t phase = 0;
+        uint32_t bits[8], n = 0;
+        for (uint32_t bit = 1; bit < 256; bit <<= 1)
+          if (ab & bit) bits[n++] = bit;
+        const uint32_t step = std::min(uint32_t(std::countr_zero(++phase)), n ? n - 1 : 0u);
+        const uint32_t flip = n ? bits[step] : 0;
+        if (flip & 1) ru_sync::vertex = !ru_sync::vertex;
+        if (flip & 2) ru_sync::overlap = !ru_sync::overlap;
+        if (flip & 4) ru_sync::marks = !ru_sync::marks;
+        if (flip & 8) ru_sync::free_swap = !ru_sync::free_swap;
+        if (flip & 16) ru_sync::ring_sleep = !ru_sync::ring_sleep;
+        if (flip & 32) ru_sync::pinRing(!ru_sync::ring_pin);
+        if (flip & 64) ru_weak::off ^= ru_weak::kFaces;
+        if (flip & 128) ru_weak::off ^= ru_weak::kDetail;
+        frames = -4;
+      }
+    }
+    nfsmw::reflejo_demanda::AnotarSwap();""")
+patch_once("REXCVAR_DEFINE_BOOL(ru_wait_scene,", """REXCVAR_DEFINE_INT32(ru_mali, -1, "GPU", "1 no vertex waits, 2 overlapped scenes, 4 no timestamps; -1 by GPU");
+REXCVAR_DEFINE_INT32(ru_free_swap, -1, "GPU", "1 does not round late frames up to the next 60 Hz tick; -1 only on Mali");
+REXCVAR_DEFINE_INT32(ru_ring, -1, "CPU", "1 sleep in the wait for the GPU, 2 ring thread on the fastest cores; -1 by GPU");
+REXCVAR_DEFINE_INT32(ru_weak, 0, "GPU", "Slow device: 1 half-size glow, 2 three reflection faces a frame, 4 fewer distant objects");
+REXCVAR_DEFINE_INT32(ru_ab, 0, "GPU", "Alternate the ru_mali bits (8 ru_free_swap, 16 and 32 ru_ring, 64 and 128 ru_weak) every 5 seconds and report");
+REXCVAR_DEFINE_BOOL(ru_wait_scene,""")
+# Occlusion queries crash Mali drivers (nfsmw_gpu_compatibilidad.h).
+patch_once("      if (!leer_consultas_ ||\n          dfn_.vkCreateQueryPool(device_, &info_oclusiones,", """      const bool queries = nfsmw::compatibilidad::OclusionGpu(REXCVAR_GET(ru_occlusion), true,
+                                                                dispositivo_->properties().vendorID);
+      fprintf(stderr, "RU occlusion queries %s\\n", queries ? "on" : "off");
+      if (!queries || !leer_consultas_ ||
+          dfn_.vkCreateQueryPool(device_, &info_oclusiones,""")
+patch_once("if (nfsmw::reflejo_demanda::MedirVisibilidad() && leer_consultas_) {",
+           "if (queries && nfsmw::reflejo_demanda::MedirVisibilidad() && leer_consultas_) {")
+patch_once("REXCVAR_DEFINE_BOOL(ru_wait_scene,", """REXCVAR_DEFINE_STRING(ru_occlusion, "auto", "GPU", "Occlusion queries: auto, on, off");
+REXCVAR_DEFINE_BOOL(ru_wait_scene,""")
+s = '#include <bit>\n#include "nfsmw_gpu_compatibilidad.h"\n' + s
 s = include_sync(sync_transfers(s, "comandos_trabajo_", 15))
 s = sync_transfers(s, "comandos", 2)
 # The output pass can also sample an image whose last write was a copy.

@@ -28,7 +28,7 @@ printf '%s\n' "$@" | xargs -P "${JOBS:-4}" -n 1 bash -c '
   src="${!#}"
   args=("${@:1:$#-1}")
   name=$(basename "$src" .cpp)
-  if grep -Eq "^loc_8225D(3F4|530):" "$src"; then
+  if grep -Eq "^loc_(8225D(3F4|530)|8288D(D64|A84)):" "$src"; then
     python3 tools/ru_waits.py "$src" "$out/$name.cpp" || exit 1
     src="$out/$name.cpp"
   fi

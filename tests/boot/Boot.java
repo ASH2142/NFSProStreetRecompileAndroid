@@ -5,7 +5,7 @@ import android.os.Bundle;
 import android.view.*;
 
 public class Boot extends Activity implements SurfaceHolder.Callback {
-    private native void run(String files, String data, String libs, int seconds, boolean a2dp);
+    private native void run(String files, String data, String libs, int seconds);
     private native void surface(Surface surface);
     private static boolean started;
     private native void buttons(int mask);
@@ -408,12 +408,9 @@ public class Boot extends Activity implements SurfaceHolder.Callback {
         started = true;
         try { marker().createNewFile(); } catch (java.io.IOException ignored) {}
         int seconds = getIntent().getIntExtra("duration", 0);
-        // Select the playback profile before SDL opens its first stream.
-        android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
-        boolean a2dp = audio != null && audio.isBluetoothA2dpOn();
         CrashLog.game(edition, Launcher.driver(this));
         new Thread(() -> run(getFilesDir().getAbsolutePath(), dataRoot.getAbsolutePath(),
-                getApplicationInfo().nativeLibraryDir, seconds, a2dp), "ProStreet").start();
+                getApplicationInfo().nativeLibraryDir, seconds), "ProStreet").start();
     }
 
     public void surfaceDestroyed(SurfaceHolder holder) { surface(null); }
